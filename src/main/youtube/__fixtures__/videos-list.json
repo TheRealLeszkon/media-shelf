@@ -1,0 +1,25 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "c2Qx2bq3XrQ4cO4sFvPpY6Jf4hM",
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "pV9rQ2nN1u0Xz5eT3qS4oW8mJ7k",
+      "id": "jfKfPfyJRdk",
+      "contentDetails": { "duration": "P0D", "dimension": "2d", "definition": "hd", "caption": "false", "licensedContent": true, "contentRating": {}, "projection": "rectangular" }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "aC3dE5fG7hI9jK1lM3nO5pQ7rS9",
+      "id": "lTRiuFIWV54",
+      "contentDetails": { "duration": "PT1H2M3S", "dimension": "2d", "definition": "hd", "caption": "false", "licensedContent": true, "contentRating": {}, "projection": "rectangular" }
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "tU1vW3xY5zA7bC9dE1fG3hI5jK7",
+      "id": "5qap5aO4i9A",
+      "contentDetails": { "duration": "PT4M13S", "dimension": "2d", "definition": "hd", "caption": "false", "licensedContent": false, "contentRating": {}, "projection": "rectangular" }
+    }
+  ],
+  "pageInfo": { "totalResults": 3, "resultsPerPage": 3 }
+}

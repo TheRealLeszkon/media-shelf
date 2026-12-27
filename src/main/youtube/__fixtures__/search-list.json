@@ -1,0 +1,65 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "q4ibjmYp1KA3RqMF4jFLl6PBwOg",
+  "nextPageToken": "CBkQAA",
+  "regionCode": "NL",
+  "pageInfo": { "totalResults": 1000000, "resultsPerPage": 3 },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "etag": "Xz7mF0sCSmT2F7ZmS7o8nmCkS2Q",
+      "id": { "kind": "youtube#video", "videoId": "jfKfPfyJRdk" },
+      "snippet": {
+        "publishedAt": "2022-07-12T12:12:29Z",
+        "channelId": "UCSJ4gkVC6NrvII8umztf0Ow",
+        "title": "lofi hip hop radio 📚 beats to relax/study to",
+        "description": "Listen on Spotify, Apple music and more → https://link.lofigirl.com/m/music ...",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/jfKfPfyJRdk/default_live.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/jfKfPfyJRdk/mqdefault_live.jpg", "width": 320, "height": 180 },
+          "high": { "url": "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault_live.jpg", "width": 480, "height": 360 }
+        },
+        "channelTitle": "Lofi Girl",
+        "liveBroadcastContent": "live",
+        "publishTime": "2022-07-12T12:12:29Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "b1r3m4Y6sE9xvY0n3R8bJkCwV5c",
+      "id": { "kind": "youtube#video", "videoId": "lTRiuFIWV54" },
+      "snippet": {
+        "publishedAt": "2019-11-08T15:00:12Z",
+        "channelId": "UCSJ4gkVC6NrvII8umztf0Ow",
+        "title": "1 A.M Study Session 📚 - [lofi hip hop/chill beats]",
+        "description": "Tracklist below ...",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/lTRiuFIWV54/default.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/lTRiuFIWV54/mqdefault.jpg", "width": 320, "height": 180 },
+          "high": { "url": "https://i.ytimg.com/vi/lTRiuFIWV54/hqdefault.jpg", "width": 480, "height": 360 }
+        },
+        "channelTitle": "Lofi Girl",
+        "liveBroadcastContent": "none",
+        "publishTime": "2019-11-08T15:00:12Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "nB6h3e8k1f2PkU8bq5S1Cj2t9xA",
+      "id": { "kind": "youtube#video", "videoId": "5qap5aO4i9A" },
+      "snippet": {
+        "publishedAt": "2020-02-22T19:51:37Z",
+        "channelId": "UCSJ4gkVC6NrvII8umztf0Ow",
+        "title": "Rock &amp; Roll &quot;Lofi&quot; Beats",
+        "description": "",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/5qap5aO4i9A/default.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/5qap5aO4i9A/mqdefault.jpg", "width": 320, "height": 180 }
+        },
+        "channelTitle": "Chill &amp; Co",
+        "liveBroadcastContent": "none",
+        "publishTime": "2020-02-22T19:51:37Z"
+      }
+    }
+  ]
+}
