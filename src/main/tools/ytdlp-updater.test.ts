@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { OfflineError, type FetchFn } from '../net/errors'
+import { OfflineError, trackedFetch, type FetchFn } from '../net/errors'
 import { binDir, toolPaths } from './paths'
 import { compareVersions, parseFfmpegVersion } from './versions'
 import { isCheckDue, parseSha256Sums, releaseAssetName, YtDlpUpdater } from './ytdlp-updater'
@@ -135,6 +135,62 @@ describe('YtDlpUpdater', () => {
     busy = false
     expect(await pending).toEqual({ status: 'updated', version: '2027.01.05' })
     expect(readFileSync(binPath)).toEqual(NEW_BINARY)
+  })
+
+  it('downloads a binary that takes longer than the request timeout (no overall deadline, stall timeout only)', async () => {
+    const inner = feed()
+    // Serve the binary in small chunks over ~250 ms; the request timeout is 60 ms. Like undici, aborting the
+    // request signal errors the body.
+    const slow: FetchFn = async (url, init) => {
+      if (!url.startsWith('https://dl.test/yt-dlp')) return inner(url, init)
+      const signal = init?.signal
+      let i = 0
+      let timer: NodeJS.Timeout | undefined
+      const body = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer)
+            ctrl.error(signal.reason)
+          })
+          const tick = () => {
+            if (i >= NEW_BINARY.length) return ctrl.close()
+            ctrl.enqueue(NEW_BINARY.subarray(i, i + 2))
+            i += 2
+            timer = setTimeout(tick, 20)
+          }
+          timer = setTimeout(tick, 20)
+        }
+      })
+      return new Response(body)
+    }
+    const f = trackedFetch(slow, { reportFailure: () => undefined, reportSuccess: () => undefined }, { headersTimeoutMs: 60, stallTimeoutMs: 500 })
+    const { u, binPath } = updater(f)
+    await u.ensureCopy()
+    expect(await u.check()).toEqual({ status: 'updated', version: '2027.01.05' })
+    expect(readFileSync(binPath)).toEqual(NEW_BINARY)
+  })
+
+  it('streams the binary to a temp file and hashes it incrementally (never buffers the whole body)', async () => {
+    const inner = feed()
+    const f: FetchFn = async (url, init) => {
+      const res = await inner(url, init)
+      if (url.startsWith('https://dl.test/yt-dlp')) {
+        res.arrayBuffer = () => Promise.reject(new Error('buffered the whole binary'))
+      }
+      return res
+    }
+    const { u, binPath } = updater(f)
+    await u.ensureCopy()
+    expect(await u.check()).toEqual({ status: 'updated', version: '2027.01.05' })
+    expect(readFileSync(binPath)).toEqual(NEW_BINARY)
+    expect(existsSync(`${binPath}.new`)).toBe(false)
+  })
+
+  it('removes the temp file when the checksum does not match', async () => {
+    const { u, binPath } = updater(feed({ binary: Buffer.from('tampered') }))
+    await u.ensureCopy()
+    expect((await u.check()).status).toBe('failed')
+    expect(existsSync(`${binPath}.new`)).toBe(false)
   })
 
   it('reports offline on connection failures', async () => {

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import { once } from 'node:events'
 import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { FetchFn } from '../net/errors'
@@ -123,15 +125,22 @@ export class YtDlpUpdater {
       const expected = parseSha256Sums(await sumsRes.text(), assetName)
       if (!expected) return { status: 'failed', reason: 'no checksum for asset' }
 
+      // The binary (~38 MB) has no overall deadline: fetchFn only times out the headers and stalled reads.
       const binRes = await fetchFn(asset.browser_download_url)
-      if (!binRes.ok) return { status: 'failed', reason: `download HTTP ${binRes.status}` }
-      const data = Buffer.from(await binRes.arrayBuffer())
-      const actual = createHash('sha256').update(data).digest('hex')
-      if (actual !== expected) return { status: 'failed', reason: 'checksum mismatch' }
-
+      if (!binRes.ok || !binRes.body) return { status: 'failed', reason: `download HTTP ${binRes.status}` }
       const tmp = `${this.deps.binPath}.new`
       await mkdir(dirname(tmp), { recursive: true })
-      await writeFile(tmp, data)
+      let actual: string
+      try {
+        actual = await streamToFile(binRes.body, tmp)
+      } catch (err) {
+        await rm(tmp, { force: true })
+        throw err
+      }
+      if (actual !== expected) {
+        await rm(tmp, { force: true })
+        return { status: 'failed', reason: 'checksum mismatch' }
+      }
       if (this.deps.platform !== 'win32') await chmod(tmp, 0o755)
       const swapped = await this.swapWhenIdle(tmp)
       if (!swapped) return { status: 'failed', reason: 'yt-dlp stayed busy' }
@@ -156,6 +165,32 @@ export class YtDlpUpdater {
     await rename(tmp, this.deps.binPath)
     return true
   }
+}
+
+/**
+ * Streams a body into `path` while hashing it chunk by chunk, so the main process never holds the whole binary
+ * in memory or hashes it in one blocking call. Resolves the hex SHA-256 of what was written.
+ */
+export async function streamToFile(body: ReadableStream<Uint8Array>, path: string): Promise<string> {
+  const hash = createHash('sha256')
+  const out = createWriteStream(path)
+  const failed = once(out, 'error').then(([err]) => Promise.reject(err as Error))
+  failed.catch(() => undefined)
+  try {
+    const reader = body.getReader()
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), failed])
+      if (done) break
+      hash.update(value)
+      if (!out.write(value)) await Promise.race([once(out, 'drain'), failed])
+    }
+    out.end()
+    await Promise.race([once(out, 'close'), failed])
+  } catch (err) {
+    out.destroy()
+    throw err
+  }
+  return hash.digest('hex')
 }
 
 /** True when the last check is older than 24 h (or never happened). */
