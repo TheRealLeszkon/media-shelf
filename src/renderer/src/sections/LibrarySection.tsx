@@ -14,6 +14,7 @@ import { usePagedQuery } from '../lib/usePagedQuery'
 import { useDebounced } from '../lib/useDebounced'
 import { formatBytes, formatDate } from '../lib/format'
 import { SOURCE_LABEL, showInFolderLabel, trashName } from '../lib/labels'
+import { hideBrokenImage } from '../lib/dom'
 
 export const LIBRARY_ROW_HEIGHT = 64
 const MISSING_CHECK_DELAY = 150
@@ -295,7 +296,7 @@ function LibraryRow({
   return (
     <div className={`lib-row${missing ? ' lib-row--missing' : ''}${playing ? ' lib-row--playing' : ''}`} data-testid="library-row" data-id={item.id}>
       <button type="button" className="lib-row__thumb" onClick={() => !missing && onPlay(item)} tabIndex={-1} aria-hidden="true">
-        {item.thumbnailId ? <img src={mediaUrl('thumb', item.thumbnailId)} alt="" loading="lazy" decoding="async" width={48} height={48} /> : <IconMusic />}
+        {item.thumbnailId ? <img src={mediaUrl('thumb', item.thumbnailId)} alt="" loading="lazy" decoding="async" width={48} height={48} onError={hideBrokenImage} /> : <IconMusic />}
       </button>
       <div className="lib-row__main">
         <div className="lib-row__title ellipsis" title={item.path}>

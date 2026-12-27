@@ -8,3 +8,8 @@ export function isTextField(el: Element | null | undefined): boolean {
   const type = (el as HTMLInputElement).type
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'file', 'color', 'image'].includes(type)
 }
+
+/** onError handler: hide an image that failed to load so the placeholder background shows instead. */
+export function hideBrokenImage(e: { currentTarget: HTMLImageElement }): void {
+  e.currentTarget.style.visibility = 'hidden'
+}

@@ -38,17 +38,13 @@ function startOfDay(ts: number): number {
   return d.getTime()
 }
 
-/** "Today", "Yesterday", or a date such as "Mon, 21 Dec 2026". */
+/** "Today", "Yesterday", or a date such as "Mon 21 Dec" (with the year if it differs). */
 export function dayLabel(ts: number, now: number = Date.now()): string {
   const diffDays = Math.round((startOfDay(now) - startOfDay(ts)) / 86_400_000)
   if (diffDays === 0) return 'Today'
   if (diffDays === 1) return 'Yesterday'
-  return new Date(ts).toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  })
+  const sameYear = new Date(ts).getFullYear() === new Date(now).getFullYear()
+  return new Date(ts).toLocaleDateString(undefined, sameYear ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function dayKey(ts: number): number {

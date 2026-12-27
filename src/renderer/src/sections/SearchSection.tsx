@@ -8,6 +8,7 @@ import { Loading, StateMessage } from '../components/StateMessage'
 import { KeyInstructions } from '../components/KeyInstructions'
 import { IconSearch } from '../components/Icons'
 import { formatDuration } from '../lib/format'
+import { hideBrokenImage } from '../lib/dom'
 
 type SearchState =
   | { kind: 'idle' }
@@ -258,7 +259,7 @@ const ResultRow = memo(function ResultRow({
   return (
     <li className={`result${playing ? ' result--playing' : ''}`} data-testid="search-result">
       <button type="button" className="result__thumb" onClick={() => onPlay(result)} tabIndex={-1} aria-hidden="true">
-        <img src={result.thumbnailUrl} alt="" loading="lazy" decoding="async" width={160} height={90} />
+        <img src={result.thumbnailUrl} alt="" loading="lazy" decoding="async" width={160} height={90} onError={hideBrokenImage} />
         {duration && <span className="result__duration">{duration}</span>}
       </button>
       <div className="result__meta">

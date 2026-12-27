@@ -1347,7 +1347,10 @@ label,
 }
 
 .hist-row__day {
-  width: 92px;
+  width: 104px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex: none;
   color: var(--text-2);
   font-size: 12px;

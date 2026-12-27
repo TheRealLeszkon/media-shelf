@@ -40,6 +40,8 @@ export interface PlayerApi {
   current: NowPlaying | null
   playing: boolean
   status: PlayerStatus
+  /** Current layout, or null when nothing is loaded. */
+  mode: 'large' | 'mini' | null
   play(request: PlayRequest, opts: PlayOptions): void
   toggle(): void
   close(): void
@@ -284,8 +286,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [large, anchorEl, app.section])
 
   const value = useMemo<PlayerApi>(
-    () => ({ current, playing, status, play, toggle, close, expand, registerAnchor }),
-    [current, playing, status, play, toggle, close, expand, registerAnchor]
+    () => ({ current, playing, status, mode: current ? (large ? 'large' : 'mini') : null, play, toggle, close, expand, registerAnchor }),
+    [current, playing, status, large, play, toggle, close, expand, registerAnchor]
   )
 
   const media = current?.request.media

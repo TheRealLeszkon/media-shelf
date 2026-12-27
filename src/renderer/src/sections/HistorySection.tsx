@@ -13,6 +13,7 @@ import { usePagedQuery } from '../lib/usePagedQuery'
 import { useDebounced } from '../lib/useDebounced'
 import { dayKey, dayLabel, formatTime } from '../lib/format'
 import { PRESET_LABEL } from '../lib/labels'
+import { hideBrokenImage } from '../lib/dom'
 
 export const HISTORY_ROW_HEIGHT = 56
 
@@ -152,8 +153,11 @@ export default function HistorySection() {
         onRangeChange={ensureRange}
         getKey={(i) => getItem(i)?.id ?? `p-${i}`}
         renderSticky={(i) => {
+          // Only needed mid-group: a group's first row already shows its day.
           const e = getItem(i)
-          return e ? <div className="day-sticky">{dayLabel(e.createdAt)}</div> : null
+          const prev = i > 0 ? getItem(i - 1) : undefined
+          if (!e || !prev || dayKey(prev.createdAt) !== dayKey(e.createdAt)) return null
+          return <div className="day-sticky">{dayLabel(e.createdAt)}</div>
         }}
         renderItem={(i) => {
           const e = getItem(i)
@@ -241,7 +245,7 @@ function HistoryRow({
     <div className={`hist-row hist-row--${p.type}${groupStart ? ' hist-row--group-start' : ''}`} data-testid="history-row" data-type={p.type}>
       <div className="hist-row__day">{groupStart ? <span data-testid="day-label">{dayLabel(entry.createdAt)}</span> : null}</div>
       <div className="hist-row__thumb" aria-hidden="true">
-        {entry.thumbnailId ? <img src={mediaUrl('thumb', entry.thumbnailId)} alt="" loading="lazy" decoding="async" width={40} height={40} /> : p.type === 'failure' ? <IconWarning /> : p.type === 'search' ? <IconSearch /> : <IconHistory />}
+        {entry.thumbnailId ? <img src={mediaUrl('thumb', entry.thumbnailId)} alt="" loading="lazy" decoding="async" width={40} height={40} onError={hideBrokenImage} /> : p.type === 'failure' ? <IconWarning /> : p.type === 'search' ? <IconSearch /> : <IconHistory />}
       </div>
       <div className="hist-row__main">
         {repeatable ? (

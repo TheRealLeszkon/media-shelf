@@ -144,9 +144,8 @@ function Shell() {
     else setTimeout(run, 1500)
   }, [app.inputReady])
 
-  const mini = !!player.current && app.section !== player.current.origin
   const classes = ['app', `platform-${app.platform}`]
-  if (player.current) classes.push(mini ? 'app--mini-player' : 'app--large-player')
+  if (player.mode) classes.push(`app--${player.mode}-player`)
 
   return (
     <div className={classes.join(' ')}>

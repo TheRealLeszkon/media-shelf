@@ -1,3 +1,5 @@
+// Fast Refresh preamble as a module (dev only; empty in production) so the CSP needs no inline script.
+import '@vitejs/plugin-react/preamble'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { MediaShelfApi } from '@shared/ipc'
