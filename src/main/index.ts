@@ -253,6 +253,9 @@ async function main(): Promise<void> {
       if (msg.t === 'network') {
         if (msg.ok) connectivity.reportSuccess()
         else connectivity.reportFailure()
+      } else if (msg.t === 'stalled') {
+        // Only a probe decides whether a stalled download means the app is offline.
+        void connectivity.check()
       } else if (msg.t === 'log') {
         console[msg.level === 'info' ? 'log' : msg.level](`[job-runner] ${msg.message}`)
       } else {

@@ -1,6 +1,6 @@
 import type { AppError, Connectivity, JobProgress, JobState } from '@shared/types'
 import { AppFailure, appError } from '../errors'
-import { OfflineError } from '../net/errors'
+import { OfflineError, StallError } from '../net/errors'
 import { emptyProgress, isNetworkJob, type JobRecord, type JobResult } from './protocol'
 
 // Job scheduler (task 7.1/7.2, design D1). Runs inside the job runner utility process.
@@ -25,7 +25,12 @@ export interface QueueEvents {
   title(id: string, title: string): void
   /** A job failed because the connection dropped. */
   networkFailure(): void
+  /** A download stalled; main probes connectivity (a stall alone never marks the app offline). */
+  stalled?(): void
 }
+
+/** Consecutive stalls after which a download fails instead of resuming again. */
+export const MAX_STALLS = 3
 
 interface Entry {
   job: JobRecord
@@ -36,6 +41,7 @@ export class JobQueue {
   private entries = new Map<string, Entry>()
   private connectivity: Connectivity = 'online'
   private stopped = false
+  private stalls = new Map<string, number>()
 
   constructor(
     private readonly execute: Executor,
@@ -162,6 +168,7 @@ export class JobQueue {
       if (controller.signal.aborted) throw new Error('aborted')
       e.job.outputPath = result.outputPath
       e.job.title = result.title
+      this.stalls.delete(id)
       this.setState(id, 'completed', { result })
     } catch (err) {
       e.controller = null
@@ -172,6 +179,17 @@ export class JobQueue {
         this.setState(id, 'cancelled', { error: appError('cancelled') })
       } else if (reason === 'pause') {
         this.setState(id, 'paused')
+      } else if (err instanceof StallError && (this.stalls.get(id) ?? 0) + 1 < MAX_STALLS) {
+        // Keep partial data and queue the job again (it resumes with a Range request). Main probes connectivity;
+        // if the probe confirms offline, the job moves to waiting_for_connection like any other download.
+        this.stalls.set(id, (this.stalls.get(id) ?? 0) + 1)
+        this.setState(id, this.queuedStateFor(e.job))
+        this.events.stalled?.()
+      } else if (err instanceof StallError) {
+        this.stalls.delete(id)
+        await this.cleanup(e.job).catch(() => undefined)
+        this.setState(id, 'failed', { error: appError('unknown', 'The download kept stalling: the server stopped sending data. Try again later.') })
+        this.events.stalled?.()
       } else if (err instanceof OfflineError || (err instanceof AppFailure && err.appError.code === 'offline')) {
         // Keep partial data: the download resumes when the connection returns.
         this.setState(id, 'paused')

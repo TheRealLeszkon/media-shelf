@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import type { ArchiveFile, ArchiveItemInfo, MediaFormat } from '@shared/types'
 import { AppFailure } from '../errors'
 import { archiveFileUrl } from '../links/parse'
-import { OfflineError, type FetchFn } from '../net/errors'
+import { OfflineError, StallError, type FetchFn } from '../net/errors'
 
 // Internet Archive (task 8.5, design D7): metadata API, file ranking and preselection, and an HTTPS
 // download with Range-based resume.
@@ -242,6 +242,8 @@ export async function downloadWithResume(
   } catch (err) {
     out.destroy()
     if (opts.signal?.aborted) throw err
+    // A stall is not proof of being offline: the queue asks main to probe, then resumes with a Range request.
+    if (err instanceof StallError) throw err
     throw new OfflineError(err)
   }
   out.end()

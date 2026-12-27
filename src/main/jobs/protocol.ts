@@ -69,6 +69,8 @@ export type RunnerToMain =
   | { t: 'title'; id: string; title: string }
   /** A network request in the runner succeeded (true) or failed at the connection level (false). */
   | { t: 'network'; ok: boolean }
+  /** A download stalled (no bytes for a while): main should probe connectivity rather than assume offline. */
+  | { t: 'stalled' }
   /** Number of yt-dlp processes currently running (the updater swaps only at 0). */
   | { t: 'ytdlpActive'; count: number }
   /** A job hit an extraction failure: update yt-dlp, then answer with updateResult. */

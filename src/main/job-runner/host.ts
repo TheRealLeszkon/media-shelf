@@ -8,6 +8,10 @@ import { trackedFetch, type FetchFn } from '../net/errors'
 // Kept free of Electron APIs so it can be tested in-process.
 
 const PROGRESS_INTERVAL_MS = 250
+/** Runner HTTP (Internet Archive): the deadline covers only the response headers; bodies may take hours. */
+export const HEADERS_TIMEOUT_MS = 60_000
+/** A body read that gets no bytes for this long is a stall (main probes; it is not treated as offline). */
+export const STALL_TIMEOUT_MS = 30_000
 
 export interface RunnerHostOptions {
   send: (msg: RunnerToMain) => void
@@ -35,7 +39,7 @@ export class RunnerHost {
         const fetchFn = trackedFetch(this.opts.fetchFn ?? fetch, {
           reportFailure: () => send({ t: 'network', ok: false }),
           reportSuccess: () => send({ t: 'network', ok: true })
-        }, 60_000)
+        }, { headersTimeoutMs: HEADERS_TIMEOUT_MS, stallTimeoutMs: STALL_TIMEOUT_MS })
         const executor =
           this.opts.executor ??
           createExecutor({
@@ -59,7 +63,8 @@ export class RunnerHost {
             },
             progress: (id, progress) => this.progress(id, progress),
             title: (id, title) => send({ t: 'title', id, title }),
-            networkFailure: () => send({ t: 'network', ok: false })
+            networkFailure: () => send({ t: 'network', ok: false }),
+            stalled: () => send({ t: 'stalled' })
           },
           this.opts.cleanup ?? cleanupJob
         )

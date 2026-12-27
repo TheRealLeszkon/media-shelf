@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { JobState } from '@shared/types'
-import { OfflineError } from '../net/errors'
-import { JobQueue, type QueueEvents } from './queue'
+import { OfflineError, StallError } from '../net/errors'
+import { JobQueue, MAX_STALLS, type QueueEvents } from './queue'
 import { ControlledExecutor, makeJob, statesOf, tick } from './test-helpers'
 
 function setup() {
@@ -11,7 +11,8 @@ function setup() {
     state: (id, s) => transitions.push([id, s]),
     progress: vi.fn(),
     title: vi.fn(),
-    networkFailure: vi.fn()
+    networkFailure: vi.fn(),
+    stalled: vi.fn()
   }
   const cleanup = vi.fn(async () => undefined)
   const queue = new JobQueue(exec.executor, events, cleanup)
@@ -116,6 +117,34 @@ describe('JobQueue', () => {
     await tick()
     // ...and the second as soon as a slot frees up.
     expect(exec.running().sort()).toEqual(['a', 'b'])
+  })
+
+  it('a stalled download is re-queued with its partial data and asks for a probe, without going offline', async () => {
+    const { exec, queue, events, cleanup, transitions } = setup()
+    queue.add(makeJob({ id: 'ia' }))
+    queue.add(makeJob({ id: 'other' }))
+    await tick()
+    exec.fail('ia', new StallError(30_000))
+    await tick()
+    expect(events.stalled).toHaveBeenCalledTimes(1)
+    expect(events.networkFailure).not.toHaveBeenCalled()
+    expect(cleanup).not.toHaveBeenCalled()
+    // Restarted (resumes via Range); the other download kept running: the queue did not flip offline.
+    expect(exec.running().sort()).toEqual(['ia', 'other'])
+    expect(transitions.filter(([j]) => j === 'ia').map(([, s]) => s)).toEqual(['waiting', 'running', 'waiting', 'running'])
+  })
+
+  it(`fails a download that stalls ${MAX_STALLS} times in a row`, async () => {
+    const { exec, queue, cleanup } = setup()
+    queue.add(makeJob({ id: 'ia' }))
+    for (let i = 0; i < MAX_STALLS; i++) {
+      await tick()
+      exec.fail('ia', new StallError(30_000))
+    }
+    await tick()
+    expect(statesOf(queue.list()).ia).toBe('failed')
+    expect(queue.list()[0]!.error?.message).toMatch(/stalling/)
+    expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
   it('reloads persisted jobs after a restart: interrupted running jobs restart (spec: Quit with jobs waiting)', async () => {
