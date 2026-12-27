@@ -35,6 +35,7 @@ import { LibraryStore } from './library/library-store'
 import { handleMediaRequest, MEDIA_SCHEME } from './library/media-protocol'
 import { ThumbnailCache } from './library/thumbnails'
 import { LinkService } from './links/link-service'
+import { archiveItemUrl } from './links/parse'
 import { trackedFetch, type FetchFn } from './net/errors'
 import { SettingsService } from './settings/settings-service'
 import { SettingsStore, type Encryptor } from './settings/settings-store'
@@ -161,12 +162,12 @@ async function main(): Promise<void> {
     thumbnails,
     connectivity: () => connectivity.state,
     resolvePlaylist: (id) => links.resolvePlaylist(id),
+    archiveInfo: (archiveId, format) => links.archiveInfo({ input: archiveItemUrl(archiveId), kind: 'archive_item', url: archiveItemUrl(archiveId), archiveId }, format),
     updateYtDlp: () => toolsService.updateForRetry(),
     emit: {
       jobs: (list) => events.emit('jobs:changed', list),
       library: () => events.emit('library:changed'),
-      history: () => events.emit('history:changed'),
-      settingsChanged: () => events.emit('settings:changed', settingsStore.get())
+      history: () => events.emit('history:changed')
     }
   })
   const jobService = jobs

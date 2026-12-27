@@ -9,6 +9,10 @@ import { playlistUrl } from './parse'
 
 const PLAYLIST_TTL_MS = 10 * 60 * 1000
 
+export function isValidPlaylistId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{2,64}$/.test(id)
+}
+
 export interface PlaylistLister {
   /** Runs yt-dlp --flat-playlist -J; resolves stdout or the stderr of a failed run. */
   (url: string): Promise<{ ok: true; stdout: string } | { ok: false; stderr: string }>
@@ -54,16 +58,17 @@ export class LinkService {
 
   async playlistInfo(link: ParsedLink): Promise<Result<PlaylistInfo, 'offline' | 'video_unavailable' | 'unknown'>> {
     const id = link?.playlistId
-    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{2,64}$/.test(id)) return { ok: false, error: appError('unknown') }
+    if (!isValidPlaylistId(id)) return { ok: false, error: appError('unknown') }
     const r = await this.loadPlaylist(id)
     if (!r.ok) return r
     return { ok: true, value: { playlistId: id, title: r.value.title, videoCount: r.value.entries.length } }
   }
 
-  /** For JobService: the playlist's videos, or null if they can't be listed. */
-  async resolvePlaylist(id: string): Promise<Array<{ videoId: string; title: string }> | null> {
+  /** For JobService: the playlist's videos. The id is renderer input, so it is validated like playlistInfo does. */
+  async resolvePlaylist(id: unknown): Promise<Result<Array<{ videoId: string; title: string }>, 'offline' | 'video_unavailable' | 'unknown'>> {
+    if (!isValidPlaylistId(id)) return { ok: false, error: appError('unknown') }
     const r = await this.loadPlaylist(id)
-    return r.ok ? r.value.entries : null
+    return r.ok ? { ok: true, value: r.value.entries } : r
   }
 
   async archiveInfo(link: ParsedLink, format: MediaFormat): Promise<Result<ArchiveItemInfo, 'offline' | 'not_found' | 'unknown'>> {

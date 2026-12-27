@@ -241,6 +241,9 @@ export function createExecutor(env: ExecutorEnv): Executor {
         return archive(env, job, ctx)
       case 'conversion':
         return conversion(env, job, ctx)
+      case 'deferred':
+        // Main expands deferred jobs itself and never hands them to the runner.
+        return Promise.reject(new Error('deferred jobs are expanded by main'))
     }
   }
 }

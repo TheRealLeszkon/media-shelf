@@ -92,8 +92,9 @@ class World {
       thumbnails: this.thumbnails,
       connectivity: () => this.net,
       resolvePlaylist: (id) => links.resolvePlaylist(id),
+      archiveInfo: (archiveId, format) => links.archiveInfo({ input: archiveId, kind: 'archive_item', url: `https://archive.org/details/${archiveId}`, archiveId }, format),
       updateYtDlp: () => tools.updateForRetry(),
-      emit: { jobs: (j) => this.sink.emit('jobs:changed', j), library: () => this.sink.emit('library:changed'), history: () => this.sink.emit('history:changed'), settingsChanged: () => this.sink.emit('settings:changed', this.settingsStore.get()) },
+      emit: { jobs: (j) => this.sink.emit('jobs:changed', j), library: () => this.sink.emit('library:changed'), history: () => this.sink.emit('history:changed') },
       throttleMs: 0
     })
     const search = new SearchService({

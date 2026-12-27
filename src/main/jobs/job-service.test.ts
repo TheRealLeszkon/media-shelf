@@ -1,17 +1,17 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Connectivity, DownloadRequest, Job } from '@shared/types'
+import type { ArchiveItemInfo, Connectivity, DownloadRequest, Job, MediaFormat, Result } from '@shared/types'
 import { openDatabase, type Db } from '../db/database'
-import { AppFailure } from '../errors'
+import { AppFailure, appError } from '../errors'
 import { HistoryStore } from '../history/history-store'
 import { RunnerHost } from '../job-runner/host'
 import { LibraryStore } from '../library/library-store'
 import { parseLinks } from '../links/parse'
 import { SettingsStore } from '../settings/settings-store'
 import { fakeEncryptor } from '../settings/settings-store.test'
-import { JobService, type JobServiceDeps } from './job-service'
+import { JobService, type JobServiceDeps, type PlaylistEntry } from './job-service'
 import type { JobRecord, MainToRunner } from './protocol'
 import { ControlledExecutor, statesOf, tick } from './test-helpers'
 
@@ -37,11 +37,35 @@ class Harness {
   service!: JobService
   host!: RunnerHost
   emitted = { jobs: [] as Job[][], library: 0, history: 0, settings: 0 }
-  playlist = vi.fn(async (_id: string) => [
-    { videoId: V1, title: 'One' },
-    { videoId: V2, title: 'Two' },
-    { videoId: V3, title: 'Three' }
-  ] as Array<{ videoId: string; title: string }> | null)
+  playlist = vi.fn(async (_id: string): Promise<Result<PlaylistEntry[], 'offline' | 'video_unavailable' | 'unknown'>> =>
+    this.connectivity === 'offline'
+      ? { ok: false, error: appError('offline') }
+      : {
+          ok: true,
+          value: [
+            { videoId: V1, title: 'One' },
+            { videoId: V2, title: 'Two' },
+            { videoId: V3, title: 'Three' }
+          ]
+        }
+  )
+  archive = vi.fn(async (archiveId: string, _format: MediaFormat): Promise<Result<ArchiveItemInfo, 'offline' | 'not_found' | 'unknown'>> =>
+    this.connectivity === 'offline'
+      ? { ok: false, error: appError('offline') }
+      : {
+          ok: true,
+          value: {
+            archiveId,
+            title: 'Album',
+            needsConversion: false,
+            files: [
+              { name: '01.mp3', format: 'VBR MP3', sizeBytes: 1, kind: 'audio', preselected: true },
+              { name: '02.mp3', format: 'VBR MP3', sizeBytes: 1, kind: 'audio', preselected: true },
+              { name: '01.flac', format: 'Flac', sizeBytes: 9, kind: 'audio', preselected: false }
+            ]
+          }
+        }
+  )
   updateYtDlp = vi.fn(async () => true)
   thumbnails = { cache: vi.fn(async (url: string | null | undefined) => (url ? 'thumb-1' : null)) }
 
@@ -62,12 +86,12 @@ class Harness {
       thumbnails: this.thumbnails,
       connectivity: () => this.connectivity,
       resolvePlaylist: this.playlist,
+      archiveInfo: this.archive,
       updateYtDlp: this.updateYtDlp,
       emit: {
         jobs: (j) => this.emitted.jobs.push(j),
         library: () => this.emitted.library++,
-        history: () => this.emitted.history++,
-        settingsChanged: () => this.emitted.settings++
+        history: () => this.emitted.history++
       },
       throttleMs: 0
     }
@@ -118,8 +142,8 @@ describe('JobService + runner', () => {
   it('queues recognised pasted links and reports the rest (spec: Mixed input)', async () => {
     const parsed = parseLinks(`https://youtu.be/${V1}\nhttps://archive.org/details/album01\nhello`)
     const r = await h.service.addDownloads(parsed.recognised.map((link) => ({ link, format: 'mp3' as const })))
-    expect(r.added).toHaveLength(2)
-    expect(r.added.map((j) => j.source)).toEqual(['youtube', 'archive'])
+    // The archive item (no file picker answer) becomes one job per preselected file.
+    expect(r.added.map((j) => [j.source, j.title])).toEqual([['youtube', `YouTube video ${V1}`], ['archive', '01.mp3'], ['archive', '02.mp3']])
     expect(parsed.unrecognised).toEqual(['hello'])
   })
 
@@ -160,10 +184,10 @@ describe('JobService + runner', () => {
     expect(r.added.map((j) => j.title)).toEqual(['01.mp3', '02.mp3'])
   })
 
-  it('remembers the last format used when adding downloads (spec: Remembered format)', async () => {
+  it('does not rewrite the remembered format: only Paste "Add" remembers it, via settings:update (spec: Remembered format)', async () => {
+    // History retry and Search downloads use addDownloads too.
     await h.service.addDownloads([yt(V1, 'mp4')])
-    expect(h.settings.get().defaultFormat).toBe('mp4')
-    expect(h.emitted.settings).toBe(1)
+    expect(h.settings.get().defaultFormat).toBe('mp3')
   })
 
   it('queues downloads as waiting for connection while offline and starts them once online (spec: Adding links while offline)', async () => {
@@ -322,6 +346,185 @@ describe('JobService + runner', () => {
     expect(await h.service.addDownloads('nope' as never)).toEqual({ added: [], duplicates: [] })
     expect((await h.service.addDownloads([{ link: { kind: 'youtube_video', videoId: '../../etc' }, format: 'mp3' } as never])).added).toEqual([])
     expect(h.service.addConversions([{ inputPath: 'relative.mov', preset: 'mp3_320', output: 'download_folder' }, { inputPath: '/a.mov', preset: 'bogus', output: 'x' } as never])).toEqual([])
+  })
+})
+
+describe('per-job retry requests (History retry re-queues one job, not the batch)', () => {
+  it('stores a single-video request on each job expanded from a playlist', async () => {
+    const all: DownloadRequest = { link: { input: 'https://www.youtube.com/playlist?list=PL1', kind: 'youtube_playlist', url: 'https://www.youtube.com/playlist?list=PL1', playlistId: 'PL1' }, format: 'mp3', playlistChoice: 'all' }
+    await h.service.addDownloads([all])
+    await tick()
+    const two = h.service.list().find((j) => j.title === 'Two')!
+    h.exec.fail(two.id, AppFailure.of('video_unavailable'))
+    await tick()
+    const entry = h.history.query({ type: 'failure' }).items[0]!
+    const retry = entry.payload.type === 'failure' && 'download' in entry.payload.retry ? entry.payload.retry.download : null
+    expect(retry).toMatchObject({ link: { kind: 'youtube_video', videoId: V2 }, format: 'mp3' })
+    expect(retry!.playlistChoice).toBeUndefined()
+    // Clearing and retrying from History queues only that one video.
+    h.service.clearFinished()
+    const before = h.service.list().length
+    const again = await h.service.addDownloads([retry!])
+    expect(again.added.map((j) => j.title)).toEqual(['Two'])
+    expect(h.service.list()).toHaveLength(before + 1)
+  })
+
+  it('stores a single-file request on each Internet Archive file job', async () => {
+    const item = { input: 'x', kind: 'archive_item' as const, url: 'https://archive.org/details/album01', archiveId: 'album01' }
+    await h.service.addDownloads([{ link: item, format: 'mp3', archiveFiles: ['01.mp3', '02.mp3', '03.mp3'] }])
+    await tick()
+    const second = h.service.list().find((j) => j.title === '02.mp3')!
+    h.exec.fail(second.id, AppFailure.of('not_found'))
+    await tick()
+    const entry = h.history.query({ type: 'failure' }).items[0]!
+    expect(entry.payload).toMatchObject({ retry: { download: { link: item, archiveFiles: ['02.mp3'] } } })
+  })
+})
+
+describe('deferred playlist / Internet Archive jobs (offline paste)', () => {
+  const playlist: DownloadRequest = { link: { input: 'https://www.youtube.com/playlist?list=PL1', kind: 'youtube_playlist', url: 'https://www.youtube.com/playlist?list=PL1', playlistId: 'PL1' }, format: 'mp3', playlistChoice: 'all' }
+  const album: DownloadRequest = { link: { input: 'https://archive.org/details/album01', kind: 'archive_item', url: 'https://archive.org/details/album01', archiveId: 'album01' }, format: 'mp3' }
+
+  it('queues a bare playlist URL offline as one job waiting for connection, then expands it per video once online', async () => {
+    h.setConnectivity('offline')
+    const r = await h.service.addDownloads([playlist])
+    expect(r.added).toHaveLength(1)
+    expect(r.added[0]).toMatchObject({ state: 'waiting_for_connection', source: 'youtube' })
+    expect(h.playlist).not.toHaveBeenCalled()
+    await tick()
+    expect(h.exec.started).toEqual([]) // never handed to the runner
+    h.setConnectivity('online')
+    await tick()
+    await tick()
+    expect(h.service.list().map((j) => j.title)).toEqual(['One', 'Two', 'Three'])
+    expect(h.exec.running()).toHaveLength(2)
+  })
+
+  it('defers "all" for a watch-in-playlist link offline instead of silently queueing only the linked video', async () => {
+    h.setConnectivity('offline')
+    const r = await h.service.addDownloads([{ link: { input: 'x', kind: 'youtube_video_in_playlist', url: `https://www.youtube.com/watch?v=${V1}`, videoId: V1, playlistId: 'PL1' }, format: 'mp3', playlistChoice: 'all' }])
+    expect(r.added).toHaveLength(1)
+    h.setConnectivity('online')
+    await tick()
+    await tick()
+    expect(h.service.list().map((j) => j.title)).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('defers an archive item added offline and expands it into every preselected file once online', async () => {
+    h.setConnectivity('offline')
+    const r = await h.service.addDownloads([album])
+    expect(r.added).toHaveLength(1)
+    expect(r.added[0]!.state).toBe('waiting_for_connection')
+    expect(h.archive).not.toHaveBeenCalled()
+    h.setConnectivity('online')
+    await tick()
+    await tick()
+    expect(h.service.list().map((j) => [j.title, j.source])).toEqual([['01.mp3', 'archive'], ['02.mp3', 'archive']])
+  })
+
+  it('survives a restart while waiting and expands after reopening online', async () => {
+    h.setConnectivity('offline')
+    await h.service.addDownloads([playlist])
+    h.connectivity = 'online'
+    h.start()
+    await tick()
+    await tick()
+    expect(h.service.list().map((j) => j.title)).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('defers when the listing itself reports offline, and fails the placeholder if the playlist is unavailable', async () => {
+    h.playlist.mockResolvedValueOnce({ ok: false, error: appError('offline') })
+    await h.service.addDownloads([playlist])
+    expect(h.service.list().map((j) => j.state)).toEqual(['waiting_for_connection'])
+    h.playlist.mockResolvedValueOnce({ ok: false, error: appError('video_unavailable', 'This playlist isn’t available.') })
+    h.setConnectivity('online')
+    await tick()
+    await tick()
+    expect(h.service.list()[0]).toMatchObject({ state: 'failed', error: { code: 'video_unavailable' } })
+  })
+
+  it('cancels a deferred job locally', async () => {
+    h.setConnectivity('offline')
+    const r = await h.service.addDownloads([playlist])
+    h.service.cancel(r.added[0]!.id)
+    expect(h.service.list()[0]!.state).toBe('cancelled')
+    h.setConnectivity('online')
+    await tick()
+    expect(h.playlist).not.toHaveBeenCalled()
+  })
+
+  it('validates the playlist id before listing it', async () => {
+    const bad = { ...playlist, link: { ...playlist.link, playlistId: '--list=evil x' } }
+    const r = await h.service.addDownloads([bad])
+    expect(r.added).toEqual([])
+    expect(h.playlist).not.toHaveBeenCalled()
+  })
+})
+
+describe('cancel, retry and list details', () => {
+  it('removes ms-<id>.* partial files when cancelling before the runner is attached', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ms-cancel-'))
+    try {
+      h.settings.setDownloadFolder(dir)
+      h.service.detachRunner()
+      const { added } = await h.service.addDownloads([yt(V1)])
+      const id = added[0]!.id
+      writeFileSync(join(dir, `ms-${id}.dl.part`), 'partial')
+      writeFileSync(join(dir, 'keep.mp3'), 'mine')
+      h.service.cancel(id)
+      expect(h.service.list()[0]!.state).toBe('cancelled')
+      await vi.waitFor(() => expect(readdirSync(dir)).toEqual(['keep.mp3']))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('jobs:retry does not queue a job twice when the same link and format is already active', async () => {
+    await h.service.addDownloads([yt(V1)])
+    await tick()
+    const first = h.service.list()[0]!
+    h.exec.fail(first.id)
+    await tick()
+    const { added } = await h.service.addDownloads([yt(V1)]) // re-added from Paste meanwhile
+    const r = h.service.retry(first.id)
+    expect(r.ok && r.value.id).toBe(added[0]!.id)
+    expect(h.service.list().find((j) => j.id === first.id)!.state).toBe('failed')
+  })
+
+  it('caps the renderer job list: all unfinished jobs plus the 200 most recent finished ones', async () => {
+    h.service.detachRunner()
+    const convs = h.service.addConversions(Array.from({ length: 250 }, (_, i) => ({ inputPath: `/v/${i}.mov`, preset: 'mp3_320' as const, output: 'download_folder' as const })))
+    for (const c of convs) h.service.cancel(c.id)
+    await h.service.addDownloads([yt(V1), yt(V2)])
+    const list = h.service.list()
+    expect(list).toHaveLength(202)
+    expect(list.filter((j) => j.state === 'cancelled')).toHaveLength(200)
+    expect(list.filter((j) => j.kind === 'download')).toHaveLength(2)
+    expect(list.map((j) => j.title)).not.toContain('0') // the oldest finished ones are dropped
+    expect(list.map((j) => j.title)).toContain('249')
+    expect(h.emitted.jobs.at(-1)).toHaveLength(202)
+  })
+})
+
+describe('large playlists', () => {
+  it('inserts 500 playlist jobs in one transaction in under 50 ms', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ms-perf-'))
+    try {
+      const big = new Harness(openDatabase(join(dir, 'perf.db')))
+      const ids = (prefix: string) => Array.from({ length: 500 }, (_, i) => ({ videoId: `${prefix}${String(i).padStart(10, '0')}`, title: `Video ${i}` }))
+      const req: DownloadRequest = { link: { input: 'p', kind: 'youtube_playlist', url: 'https://www.youtube.com/playlist?list=PLbig', playlistId: 'PLbig' }, format: 'mp3', playlistChoice: 'all' }
+      big.playlist.mockResolvedValueOnce({ ok: true, value: ids('w') })
+      await big.service.addDownloads([req]) // warm-up: statements and JIT
+      big.playlist.mockResolvedValueOnce({ ok: true, value: ids('v') })
+      const t0 = performance.now()
+      const r = await big.service.addDownloads([req])
+      const ms = performance.now() - t0
+      expect(r.added).toHaveLength(500)
+      expect(ms).toBeLessThan(50)
+      big.db.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

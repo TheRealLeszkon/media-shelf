@@ -23,6 +23,12 @@ export type JobInput =
   /** `file` null: pick the best file for the format when the job runs. */
   | { type: 'archive'; archiveId: string; file: string | null }
   | { type: 'conversion'; inputPath: string; preset: ConversionPreset; output: ConversionOutput }
+  /**
+   * A playlist ("all") or Internet Archive item added while its contents couldn't be listed (offline). Main keeps
+   * it as waiting_for_connection and, once online, expands it into one job per video / preselected file. Never sent
+   * to the runner.
+   */
+  | { type: 'deferred'; request: DownloadRequest }
 
 /** Settings captured when the job was added, so Retry uses the same settings (job-queue spec). */
 export interface JobOptions {
@@ -36,7 +42,10 @@ export interface JobRecord extends Job {
   seq: number
   input: JobInput
   options: JobOptions
-  /** Original request, kept for History "Retry" entries. */
+  /**
+   * The request that re-creates exactly this job (History "Retry"). When one pasted link expands into several jobs,
+   * each job keeps its own single-video / single-file request rather than the whole playlist or item.
+   */
   request: { download: DownloadRequest } | { conversion: ConversionRequest }
   /** Duplicate-detection key: canonical link + format. */
   dedupeKey: string | null
@@ -79,6 +88,10 @@ export type RunnerToMain =
 
 export const FINISHED_STATES: readonly JobState[] = ['completed', 'failed', 'cancelled']
 export const ACTIVE_STATES: readonly JobState[] = ['waiting', 'waiting_for_connection', 'running', 'paused']
+
+export function isDeferred(job: { input: JobInput }): boolean {
+  return job.input.type === 'deferred'
+}
 
 export function isNetworkJob(job: { kind: string }): boolean {
   return job.kind === 'download'

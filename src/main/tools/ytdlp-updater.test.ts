@@ -175,7 +175,7 @@ describe('YtDlpUpdater', () => {
     const f: FetchFn = async (url, init) => {
       const res = await inner(url, init)
       if (url.startsWith('https://dl.test/yt-dlp')) {
-        res.arrayBuffer = () => Promise.reject(new Error('buffered the whole binary'))
+        Object.defineProperty(res, 'arrayBuffer', { value: () => Promise.reject(new Error('buffered the whole binary')) })
       }
       return res
     }

@@ -1,5 +1,5 @@
 import type { AppError, ConversionPreset, JobKind, JobProgress, JobSource, JobState, MediaFormat } from '@shared/types'
-import type { Db } from '../db/database'
+import { transaction, type Db } from '../db/database'
 import { emptyProgress, type JobInput, type JobOptions, type JobRecord } from './protocol'
 
 // Persists the queue in SQLite so it survives quitting and runner crashes (job-queue spec, design D1).
@@ -55,11 +55,27 @@ export class JobStore {
   }
 
   insert(job: JobRecord): void {
-    this.db
-      .prepare(
-        `INSERT INTO jobs (id, seq, kind, source, state, title, format, preset, input, options, progress, error, output_path, dedupe_key, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
+    this.insertMany([job])
+  }
+
+  /** Inserts several jobs in one transaction with one prepared statement (large playlists stay fast). */
+  insertMany(jobs: JobRecord[]): void {
+    if (jobs.length === 0) return
+    const stmt = this.db.prepare(
+      `INSERT INTO jobs (id, seq, kind, source, state, title, format, preset, input, options, progress, error, output_path, dedupe_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    transaction(this.db, () => {
+      for (const job of jobs) this.insertWith(stmt, job)
+    })
+  }
+
+  delete(id: string): void {
+    this.db.prepare('DELETE FROM jobs WHERE id = ?').run(id)
+  }
+
+  private insertWith(stmt: ReturnType<Db['prepare']>, job: JobRecord): void {
+    stmt
       .run(
         job.id,
         job.seq,
