@@ -12,7 +12,7 @@ describe('windowOptions (task 2.3)', () => {
     expect(mac.titleBarOverlay).toBeUndefined()
     const win = windowOptions('win32', false, '/p.cjs')
     expect(win.titleBarStyle).toBe('hidden')
-    expect(win.titleBarOverlay).toEqual({ color: THEME.light.overlay, symbolColor: THEME.light.symbols, height: 40 })
+    expect(win.titleBarOverlay).toEqual({ color: THEME.light.overlay, symbolColor: THEME.light.symbols, height: 34 })
   })
 
   it('stays hidden until ready-to-show with a theme-matched background', () => {

@@ -4,11 +4,13 @@ import type { BrowserWindowConstructorOptions, TitleBarOverlayOptions } from 'el
 // Windows, hidden until ready-to-show, with a theme-matched background so there is no white flash.
 
 export const THEME = {
-  dark: { background: '#141416', overlay: '#141416', symbols: '#e8e8ea' },
-  light: { background: '#f5f5f7', overlay: '#f5f5f7', symbols: '#1d1d1f' }
+  // Must match --bg / --text in src/renderer/src/styles/global.css.
+  dark: { background: '#1d1d1f', overlay: '#1d1d1f', symbols: '#ececf0' },
+  light: { background: '#ffffff', overlay: '#ffffff', symbols: '#1d1d1f' }
 } as const
 
-export const TITLE_BAR_HEIGHT = 40
+// Matches the 34 px drag strip the renderer reserves on Windows.
+export const TITLE_BAR_HEIGHT = 34
 
 export function titleBarOverlay(dark: boolean): TitleBarOverlayOptions {
   const t = dark ? THEME.dark : THEME.light

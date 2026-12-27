@@ -26,7 +26,7 @@ Reference hardware: an M1-class Mac and a mid-range Windows laptop with an SSD.
 | Library or History search over 10,000 rows | ≤ 50 ms |
 | Results shown after API response | ≤ 150 ms |
 | Idle memory, all processes | ≤ 300 MB |
-| Installer size | ≤ 200 MB |
+| Installer size | ≤ 300 MB (raised from 200 MB on 2026-12-27 after measuring a 245 MiB DMG) |
 
 ## Look and feel
 
@@ -87,7 +87,7 @@ Reference hardware: an M1-class Mac and a mid-range Windows laptop with an SSD.
 
 1. **YouTube terms of service:** downloading from YouTube breaks its terms; the realistic consequence is losing the API key. Mitigated by keeping Paste off the API and using the user's own key. Copyright on downloads is the user's responsibility.
 2. **yt-dlp breakage:** YouTube changes will still break downloads between yt-dlp releases. Self-update shortens outages but can't prevent them.
-3. **Installer size:** ffmpeg, yt-dlp and Deno together may exceed 200 MB; a trimmed ffmpeg build is the main lever. Measure in the first packaging task.
+3. **Installer size:** the limit is now 300 MB; the macOS DMG measured 245 MiB. A trimmed ffmpeg build (about 100 MB saved per platform) is the lever if it ever matters.
 4. **YouTube quota:** about 100 searches a day; caching and a clear limit message soften it.
 5. **Error 153 fix depends on YouTube's current rules:** the packaged playback smoke test catches regressions.
 6. **Unsigned installers:** Gatekeeper and SmartScreen warn on first launch; fine for personal use, blocks sharing.

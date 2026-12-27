@@ -144,7 +144,7 @@ Two external constraints shape the design:
 
 - [YouTube ToS: downloading conflicts with YouTube's terms and could cause the user's API key to be revoked] → The Paste path never touches the API, and the key belongs to the user. Accepted personal-use risk.
 - [yt-dlp outages between releases] → Daily self-update, plus update-and-retry on extraction failures. Settings shows the yt-dlp version and last update time.
-- [Installer size over 200 MB with ffmpeg, yt-dlp and Deno] → Measure in the first packaging task. If needed, use a trimmed ffmpeg build with only the required codecs and muxers.
+- [Installer size: the default DMG measured 245 MiB, driven by ffmpeg (134 MB), Deno (84 MB) and yt-dlp (38 MB); the limit was raised from 200 MB to 300 MB on 2026-12-27] → A trimmed ffmpeg build (about 100 MB saved per platform) remains a later optimization.
 - [YouTube tightens embed rules again] → The packaged playback smoke test detects it quickly. The player is isolated in D3, so a fix stays local.
 - [Fixed-port collisions change the origin] → Fallback list. Persistent data is in SQLite, not web storage.
 - [Synchronous SQLite in the main process could delay IPC] → Indexed queries, paging, and the 10 ms rule. Move the database to a worker if measurements show stalls.

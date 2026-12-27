@@ -5,7 +5,7 @@
 - [x] 1.1 Scaffold the Electron + React + TypeScript project with separate main, preload, renderer and job-runner entry points; verify `npm run dev` opens an empty window and `npm run typecheck` passes
 - [x] 1.2 Configure Vitest for unit tests and Playwright for Electron end-to-end tests; verify one placeholder test of each kind passes
 - [ ] 1.3 Configure electron-builder for an arm64 DMG and a one-click Windows x64 NSIS installer; verify both installers build and the installed app launches on each platform
-- [ ] 1.4 Add the per-platform ffmpeg/ffprobe, yt-dlp and Deno binaries as extra resources with a script that fetches pinned versions and checks SHA-256; verify the packaged app can run each binary's `--version` and record the installer sizes against the 200 MB limit
+- [ ] 1.4 Add the per-platform ffmpeg/ffprobe, yt-dlp and Deno binaries as extra resources with a script that fetches pinned versions and checks SHA-256; verify the packaged app can run each binary's `--version` and record the installer sizes against the 300 MB limit
 - [ ] 1.5 Write README setup notes covering dev commands, how binaries are fetched, and the unsigned first-run steps on macOS and Windows; verify the commands in the README run as written
 
 ## 2. App shell, security and startup

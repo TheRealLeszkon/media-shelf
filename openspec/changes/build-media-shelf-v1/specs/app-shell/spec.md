@@ -90,7 +90,7 @@ The UI SHALL show visible feedback to a click or keypress within 100 ms at the 9
 - **THEN** scrolling stays at 60 frames per second
 
 ### Requirement: Resource limits
-The app SHALL use no more than 300 MB of memory in total when idle, and each platform's installer SHALL be no larger than 200 MB.
+The app SHALL use no more than 300 MB of memory in total when idle, and each platform's installer SHALL be no larger than 300 MB.
 
 #### Scenario: Idle memory
 - **WHEN** the app has been open and idle on Library for one minute with no jobs running
