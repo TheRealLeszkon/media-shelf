@@ -23,10 +23,10 @@ const realTimers: Timers = {
 }
 
 /** Probe that succeeds only on HTTP 204, so captive portals that answer 200 with a login page count as offline. */
-export function httpProbe(fetchFn: FetchFn, timeoutMs = 4000): () => Promise<boolean> {
+export function httpProbe(fetchFn: FetchFn, timeoutMs = 4000, url = PROBE_URL): () => Promise<boolean> {
   return async () => {
     try {
-      const res = await fetchFn(PROBE_URL, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) })
+      const res = await fetchFn(url, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) })
       return res.status === 204
     } catch {
       return false

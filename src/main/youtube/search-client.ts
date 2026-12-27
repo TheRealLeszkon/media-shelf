@@ -6,7 +6,7 @@ import { OfflineError, type FetchFn } from '../net/errors'
 // YouTube search (task 5.1, design D9): search.list (100 units) + videos.list (1 unit) for durations,
 // typed error mapping and a 24 h cache keyed by normalized query. Only Search and key validation call the API.
 
-const API = 'https://www.googleapis.com/youtube/v3'
+export const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3'
 export const SEARCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_RESULTS = 25
 
@@ -57,10 +57,13 @@ class ApiFailure extends Error {
 }
 
 export class YouTubeClient {
-  constructor(private readonly fetchFn: FetchFn) {}
+  constructor(
+    private readonly fetchFn: FetchFn,
+    private readonly apiBase = YOUTUBE_API
+  ) {}
 
   private async get(path: string, params: Record<string, string>): Promise<unknown> {
-    const url = `${API}/${path}?${new URLSearchParams(params).toString()}`
+    const url = `${this.apiBase}/${path}?${new URLSearchParams(params).toString()}`
     let res: Response
     try {
       res = await this.fetchFn(url, { headers: { Accept: 'application/json' } })

@@ -19,6 +19,7 @@ import type { NativeAdapters } from './app/native'
 import { isAllowedExternalUrl } from './app/open-external'
 import { QuitGuard } from './app/quit-guard'
 import { StartupMetricsRecorder } from './app/startup-metrics'
+import { readTestHooks } from './app/test-hooks'
 import { rendererRoot, startStaticServer, type StaticServer } from './app/static-server'
 import { titleBarOverlay, THEME, windowOptions } from './app/window'
 import { ConnectivityMonitor, httpProbe } from './connectivity/monitor'
@@ -51,6 +52,9 @@ import { SearchService, YouTubeClient } from './youtube/search-client'
 const launchedAt = performance.timeOrigin
 const platform = process.platform
 const isDev = !!process.env['ELECTRON_RENDERER_URL']
+// Test-only overrides (inert unless their MEDIA_SHELF_TEST_* env vars are set); see app/test-hooks.ts.
+const testHooks = readTestHooks(process.env)
+if (testHooks.userDataDir) app.setPath('userData', testHooks.userDataDir)
 
 protocol.registerSchemesAsPrivileged([
   { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
@@ -91,13 +95,14 @@ async function main(): Promise<void> {
   const history = new HistoryStore(db, () => settingsStore.get().historyPaused)
 
   // Connectivity (D8): real request failures go offline; probes every 5 s while offline.
+  if (testHooks.proxy) await session.defaultSession.setProxy({ proxyRules: testHooks.proxy })
   const rawFetch: FetchFn = (input, init) => net.fetch(input, init)
-  const connectivity = new ConnectivityMonitor(httpProbe(rawFetch))
+  const connectivity = new ConnectivityMonitor(httpProbe(rawFetch, undefined, testHooks.probeUrl ?? undefined))
   const fetchTracked = trackedFetch(rawFetch, connectivity)
   void connectivity.start()
 
   const thumbnails = new ThumbnailCache(db, join(userData, 'thumbnails'), fetchTracked)
-  const youtube = new YouTubeClient(fetchTracked)
+  const youtube = new YouTubeClient(fetchTracked, testHooks.youtubeApiBase ?? undefined)
 
   // Tools (D6).
   const tools = toolPaths(
