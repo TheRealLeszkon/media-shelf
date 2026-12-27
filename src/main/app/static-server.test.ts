@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { resolveAssetPath, startStaticServer, type StaticServer } from './static-server'
+import { CONTENT_SECURITY_POLICY, resolveAssetPath, SECURITY_HEADERS, startStaticServer, type StaticServer } from './static-server'
 
 let base: string
 let root: string
@@ -108,5 +108,31 @@ describe('resolveAssetPath', () => {
     expect(resolveAssetPath('/r', '/a/%2e%2e%2f%2e%2e%2fetc')).toBeNull()
     expect(resolveAssetPath('/r', '/.git/config')).toBeNull()
     expect(resolveAssetPath('/r', '/%E0%A4%A')).toBeNull()
+  })
+})
+
+describe('Content-Security-Policy header', () => {
+  it('is identical to the meta CSP in src/renderer/index.html', () => {
+    const html = readFileSync(join(import.meta.dirname, '../../renderer/index.html'), 'utf8')
+    const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1]
+    expect(meta).toBeTruthy()
+    expect(CONTENT_SECURITY_POLICY).toBe(meta)
+    expect(SECURITY_HEADERS['Content-Security-Policy']).toBe(meta)
+  })
+
+  it('is sent with every response from the static server', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ms-csp-'))
+    writeFileSync(join(root, 'index.html'), '<!doctype html>')
+    const srv = await startStaticServer(root, [0])
+    try {
+      const res = await fetch(`${srv.origin}/`)
+      expect(res.headers.get('content-security-policy')).toBe(CONTENT_SECURITY_POLICY)
+      const missing = await fetch(`${srv.origin}/nope.js`)
+      expect(missing.status).toBe(404)
+      expect(missing.headers.get('content-security-policy')).toBe(CONTENT_SECURITY_POLICY)
+    } finally {
+      await srv.close()
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
