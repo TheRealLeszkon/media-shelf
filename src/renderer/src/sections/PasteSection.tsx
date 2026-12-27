@@ -16,6 +16,8 @@ type Prompt =
 interface Feedback {
   added: number
   offline: boolean
+  /** Playlists / Internet Archive items queued offline: each is one entry that expands once back online. */
+  deferred: number
   duplicates: string[]
   unrecognised: string[]
   skipped: string[]
@@ -87,7 +89,7 @@ export default function PasteSection() {
     setFeedback(null)
     try {
       const parsed = await api.invoke('links:parse', text)
-      const fb: Feedback = { added: 0, offline, duplicates: [], unrecognised: parsed.unrecognised, skipped: [], errors: [] }
+      const fb: Feedback = { added: 0, offline, deferred: 0, duplicates: [], unrecognised: parsed.unrecognised, skipped: [], errors: [] }
       const requests: DownloadRequest[] = []
       for (const link of parsed.recognised) {
         if (link.kind === 'youtube_playlist' || link.kind === 'youtube_video_in_playlist') {
@@ -101,18 +103,31 @@ export default function PasteSection() {
             }
           }
           if (link.kind === 'youtube_playlist') {
+            // A bare playlist link means the whole playlist; offline it is expanded once back online.
             requests.push({ link, format, playlistChoice: 'all' })
+            if (offline) fb.deferred++
             continue
           }
+          // The prompt works offline too (without the video count); "All" is then expanded once back online.
           const choice = await askPlaylist(link, count, title)
           setPrompt(null)
           if (!choice) fb.skipped.push(link.input)
-          else requests.push({ link, format, playlistChoice: choice })
-        } else if (link.kind === 'archive_item' && !offline) {
+          else {
+            requests.push({ link, format, playlistChoice: choice })
+            if (offline && choice === 'all') fb.deferred++
+          }
+        } else if (link.kind === 'archive_item' && offline) {
+          // The file list can't be read offline: the suggested files are downloaded once back online.
+          requests.push({ link, format })
+          fb.deferred++
+        } else if (link.kind === 'archive_item') {
           const info = await api.invoke('links:archiveInfo', link, format)
           if (!info.ok) {
-            if (info.error.code === 'offline') requests.push({ link, format })
-            else fb.errors.push(`${link.input}: ${info.error.message}`)
+            if (info.error.code === 'offline') {
+              fb.offline = true
+              fb.deferred++
+              requests.push({ link, format })
+            } else fb.errors.push(`${link.input}: ${info.error.message}`)
             continue
           }
           const files = await askArchive(link, info.value)
@@ -127,6 +142,7 @@ export default function PasteSection() {
         const res = await api.invoke('jobs:addDownloads', requests)
         fb.added = res.added.length
         fb.duplicates = res.duplicates
+        // Only Paste's "Add" remembers the format (spec app-settings: Remembered format).
         if (format !== app.settings.defaultFormat) void api.invoke('settings:update', { defaultFormat: format }).catch(() => undefined)
       }
       // Keep only the lines that need attention in the box.
@@ -148,7 +164,9 @@ export default function PasteSection() {
       <div className="section-body section-body--padded">
         {offline && (
           <Banner tone="warning" testId="paste-offline">
-            You're offline. Links you add will be queued and will download when the app is back online.
+            You're offline. Links you add will be queued and will download when the app is back online. Playlists and
+            Internet Archive items are split into separate downloads once you're back online; for Internet Archive items
+            the suggested files for the chosen format are downloaded.
           </Banner>
         )}
         <label className="field-label" htmlFor="paste-input">
@@ -236,6 +254,10 @@ function FeedbackList({ fb, onOpenActivity }: { fb: Feedback; onOpenActivity(): 
         >
           Added {fb.added} {fb.added === 1 ? 'download' : 'downloads'} to the queue.
           {fb.offline && " They'll start when the app is back online."}
+          {fb.deferred > 0 &&
+            (fb.deferred === 1
+              ? ' The playlist or Internet Archive item will be split into separate downloads once the app is back online.'
+              : ' Playlists and Internet Archive items will be split into separate downloads once the app is back online.')}
         </Banner>
       )}
       {fb.duplicates.map((d) => (

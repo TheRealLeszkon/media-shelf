@@ -87,12 +87,16 @@ describe('Convert', () => {
     expect(mock.callsTo('settings:update')).toContainEqual([{ conversionOutput: 'next_to_original' }])
   })
 
-  it('suggests the download folder when a next-to-original conversion fails as unwritable', async () => {
+  it('suggests the download folder exactly once when a next-to-original conversion fails as unwritable', async () => {
     const mock = createMockApi()
-    mock.jobs = [mock.makeJob({ kind: 'conversion', title: 'trip.mov', preset: 'mp4_compatible', format: 'mp4', state: 'failed', error: { code: 'folder_not_writable', message: "The folder next to the original can't be written to." } })]
+    // The message main produces for this failure (executors.ts) already carries the suggestion.
+    const message = 'The original file’s folder can’t be written to. Choose “Download folder” as the output and try again.'
+    mock.jobs = [mock.makeJob({ kind: 'conversion', title: 'trip.mov', preset: 'mp4_compatible', format: 'mp4', state: 'failed', error: { code: 'folder_not_writable', message } })]
     await renderApp(mock)
     const activity = await openSection('Activity', 'activity')
-    expect((await activity.findByTestId('job-row')).textContent).toContain('Try saving to the download folder instead.')
+    const text = (await activity.findByTestId('job-row')).textContent ?? ''
+    expect(text).toContain(message)
+    expect(text.match(/download folder/gi)).toHaveLength(1)
   })
 
   it('works offline and says so', async () => {

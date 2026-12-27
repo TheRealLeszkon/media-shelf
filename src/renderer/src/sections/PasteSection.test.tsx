@@ -114,6 +114,33 @@ describe('Paste tab', () => {
     expect(mock.callsTo('links:archiveInfo')).toHaveLength(0)
   })
 
+  it('offline, a bare playlist URL is queued as "all" (expanded once online), never "Nothing was added."', async () => {
+    const { mock, view, input } = await openPaste({ connectivity: 'offline' })
+    expect(view.getByTestId('paste-offline').textContent).toContain('Playlists and Internet Archive items are split into separate downloads')
+    addLinks(input, 'https://www.youtube.com/playlist?list=PL123')
+    const fb = await view.findByTestId('paste-feedback')
+    expect(fb.textContent).toContain('Added 1 download to the queue.')
+    expect(fb.textContent).toContain('will be split into separate downloads once the app is back online')
+    expect(fb.textContent).not.toContain('Nothing was added.')
+    const [requests] = mock.callsTo('jobs:addDownloads')[0]!
+    expect(requests).toEqual([expect.objectContaining({ playlistChoice: 'all', link: expect.objectContaining({ kind: 'youtube_playlist' }) })])
+    expect(mock.jobs.map((j) => j.state)).toEqual(['waiting_for_connection'])
+  })
+
+  it('offline, "Whole playlist" and an archive item are queued for expansion once online', async () => {
+    const { mock, view, input } = await openPaste({ connectivity: 'offline' })
+    addLinks(input, `${YT('fffffffffff')}&list=PL123\nhttps://archive.org/details/item`)
+    const dialog = await screen.findByRole('dialog', { name: 'Just this video, or the whole playlist?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Whole playlist' }))
+    const fb = await view.findByTestId('paste-feedback')
+    expect(fb.textContent).toContain('Playlists and Internet Archive items will be split into separate downloads once the app is back online.')
+    const [requests] = mock.callsTo('jobs:addDownloads')[0]!
+    expect(requests.map((r) => [r.link.kind, r.playlistChoice, r.archiveFiles])).toEqual([
+      ['youtube_video_in_playlist', 'all', undefined],
+      ['archive_item', undefined, undefined]
+    ])
+  })
+
   it('asks about the playlist without a count when offline', async () => {
     const { input } = await openPaste({ connectivity: 'offline' })
     addLinks(input, `${YT('fffffffffff')}&list=PL123`)

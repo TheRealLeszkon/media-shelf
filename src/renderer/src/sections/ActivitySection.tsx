@@ -152,8 +152,8 @@ const JobRow = memo(function JobRow({ job, onCancel, onRetry }: { job: Job; onCa
         {job.state === 'paused' && <div className="job__note">Paused while offline. Resumes automatically.</div>}
         {job.state === 'failed' && job.error && (
           <div className="job__error" role="alert">
+            {/* Main's message already carries the suggestion (e.g. choose "Download folder" as the output). */}
             {job.error.message}
-            {job.error.code === 'folder_not_writable' && job.kind === 'conversion' && ' Try saving to the download folder instead.'}
           </div>
         )}
       </div>
