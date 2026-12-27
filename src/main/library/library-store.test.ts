@@ -85,13 +85,13 @@ describe('LibraryStore', () => {
     expect(lib.query({ text: 'beats' }).total).toBeGreaterThan(1000)
   })
 
-  it('is independent of History (spec: Clearing history)', () => {
+  it('is independent of History (spec: Clearing history)', async () => {
     const db = openDatabase(':memory:')
     const lib = new LibraryStore(db)
     const history = new HistoryStore(db, () => false)
     const item = lib.add({ title: 'Song A', path: '/a.mp3', source: 'youtube', format: 'mp3', kind: 'audio', sizeBytes: 1 })
     history.record({ type: 'download', title: 'Song A', format: 'mp3', libraryItemId: item.id })
-    history.clearAll()
+    await history.clearAll()
     expect(history.query().total).toBe(0)
     expect(lib.get(item.id)).not.toBeNull()
     history.record({ type: 'download', title: 'Song A', format: 'mp3', libraryItemId: item.id })

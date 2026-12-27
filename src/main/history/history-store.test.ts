@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { HistoryPayload } from '@shared/types'
 import { openDatabase, transaction } from '../db/database'
@@ -54,15 +57,42 @@ describe('HistoryStore', () => {
     expect(h.query({ type: 'bogus' as never }).total).toBe(3)
   })
 
-  it('deletes one entry and clears all', () => {
+  it('deletes one entry and clears all', async () => {
     const { h } = store()
     const a = h.record({ type: 'search', query: 'a' })!
     h.record({ type: 'search', query: 'b' })
     h.delete(a.id)
     expect(h.query().items.map((e) => (e.payload as { query: string }).query)).toEqual(['b'])
-    h.clearAll()
+    await h.clearAll()
     expect(h.query()).toEqual({ items: [], total: 0 })
     expect(h.query({ text: 'b' }).total).toBe(0)
+  })
+
+  it('clears 10,000 entries in chunks, never blocking the event loop for more than 50 ms in a chunk', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ms-hist-'))
+    try {
+      const db = openDatabase(join(dir, 'h.db'))
+      const h = new HistoryStore(db, () => false)
+      transaction(db, () => {
+        for (let i = 0; i < 10_000; i++) h.record({ type: 'download', title: `Song number ${i} by Artist ${i % 97}`, format: 'mp3' })
+      })
+      const chunks: number[] = []
+      // Something else gets to run between chunks (the main process stays responsive).
+      let ticks = 0
+      const timer = setInterval(() => ticks++, 0)
+      const pending = h.clearAll({ onChunk: (ms) => chunks.push(ms) })
+      h.record({ type: 'search', query: 'recorded while clearing' })
+      await pending
+      clearInterval(timer)
+      expect(chunks.length).toBeGreaterThan(1)
+      expect(Math.max(...chunks)).toBeLessThan(50)
+      expect(ticks).toBeGreaterThan(0)
+      expect(h.query().items.map((e) => e.payload.type)).toEqual(['search']) // newer entry kept
+      expect(h.query({ text: 'Song' }).total).toBe(0)
+      db.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('searches 10,000 entries within 50 ms', () => {

@@ -129,8 +129,8 @@ export function createHandlers(ctx: HandlerContext): Handlers {
       ctx.history.delete(id)
       historyChanged()
     },
-    'history:clearAll': () => {
-      ctx.history.clearAll()
+    'history:clearAll': async () => {
+      await ctx.history.clearAll() // chunked; yields to the event loop between chunks
       historyChanged()
     },
     'history:recordPlay': (raw) => {

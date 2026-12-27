@@ -6,6 +6,8 @@ import { ftsQuery, type Db } from '../db/database'
 
 const TYPES: readonly HistoryType[] = ['search', 'play', 'download', 'conversion', 'failure']
 export const MAX_PAGE = 500
+/** Rows deleted per chunk by clearAll (a chunk of 500 takes a few ms, far below the 50 ms budget). */
+export const CLEAR_CHUNK = 500
 
 interface Row {
   id: string
@@ -77,9 +79,32 @@ export class HistoryStore {
     this.db.prepare('DELETE FROM history_entries WHERE id = ?').run(String(id))
   }
 
-  /** Removes every entry. Library items and files are untouched (separate table, no cascade). */
-  clearAll(): void {
-    this.db.exec('DELETE FROM history_entries')
-    this.db.exec("INSERT INTO history_fts(history_fts) VALUES ('optimize')")
+  private clearing: Promise<void> | null = null
+
+  /**
+   * Removes every entry that exists when called. Library items and files are untouched (separate table, no cascade).
+   * Deletes in small chunks and yields to the event loop between them (setImmediate), so clearing a large history
+   * never blocks the main process; the FTS 'optimize' pass is skipped (FTS stays correct through the triggers).
+   * Entries recorded while a clear is running are kept. Concurrent calls share one run.
+   */
+  clearAll(opts: { chunkSize?: number; onChunk?: (ms: number) => void } = {}): Promise<void> {
+    this.clearing ??= this.clearChunked(opts).finally(() => {
+      this.clearing = null
+    })
+    return this.clearing
+  }
+
+  private async clearChunked(opts: { chunkSize?: number; onChunk?: (ms: number) => void }): Promise<void> {
+    const max = (this.db.prepare('SELECT MAX(rowid) AS m FROM history_entries').get() as { m: number | null }).m
+    if (max === null) return
+    const size = Math.max(1, opts.chunkSize ?? CLEAR_CHUNK)
+    const stmt = this.db.prepare('DELETE FROM history_entries WHERE rowid IN (SELECT rowid FROM history_entries WHERE rowid <= ? LIMIT ?)')
+    for (;;) {
+      const t0 = performance.now()
+      const changes = Number(stmt.run(max, size).changes)
+      opts.onChunk?.(performance.now() - t0)
+      if (changes < size) return
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
   }
 }
