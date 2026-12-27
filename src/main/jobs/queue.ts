@@ -42,6 +42,7 @@ export class JobQueue {
   private connectivity: Connectivity = 'online'
   private stopped = false
   private stalls = new Map<string, number>()
+  private startFilter: ((job: JobRecord) => boolean) | null = null
 
   constructor(
     private readonly execute: Executor,
@@ -102,6 +103,20 @@ export class JobQueue {
     this.pump()
   }
 
+  /**
+   * Restricts which waiting jobs may start (e.g. no new yt-dlp jobs while yt-dlp is being updated). Jobs that are
+   * held back keep their place; call `kick()` when the restriction is lifted.
+   */
+  setStartFilter(filter: ((job: JobRecord) => boolean) | null): void {
+    this.startFilter = filter
+    this.pump()
+  }
+
+  /** Re-evaluates what can start now. */
+  kick(): void {
+    this.pump()
+  }
+
   /** Stops running work without changing persisted states (app quit): jobs resume next start. */
   shutdown(): void {
     this.stopped = true
@@ -138,7 +153,7 @@ export class JobQueue {
   private pump(): void {
     if (this.stopped) return
     while (this.runningCount < this.concurrency) {
-      const next = this.list().find((j) => j.state === 'waiting')
+      const next = this.list().find((j) => j.state === 'waiting' && (!this.startFilter || this.startFilter(j)))
       if (!next) return
       void this.run(next.id)
     }

@@ -12,6 +12,8 @@ const PROGRESS_INTERVAL_MS = 250
 export const HEADERS_TIMEOUT_MS = 60_000
 /** A body read that gets no bytes for this long is a stall (main probes; it is not treated as offline). */
 export const STALL_TIMEOUT_MS = 30_000
+/** How long a job waits for an update-and-retry before failing with downloader_outdated (it holds a slot meanwhile). */
+export const UPDATE_WAIT_MS = 10 * 60 * 1000
 
 export interface RunnerHostOptions {
   send: (msg: RunnerToMain) => void
@@ -19,12 +21,14 @@ export interface RunnerHostOptions {
   executor?: Executor
   cleanup?: (job: JobRecord) => Promise<void>
   fetchFn?: FetchFn
+  updateWaitMs?: number
 }
 
 export class RunnerHost {
   private queue: JobQueue | null = null
   private reqId = 0
   private pendingUpdates = new Map<number, (updated: boolean) => void>()
+  private updateTimers = new Map<number, NodeJS.Timeout>()
   private ytDlpCount = 0
   private lastProgress = new Map<string, number>()
   private queuedProgress = new Map<string, JobProgress>()
@@ -68,6 +72,9 @@ export class RunnerHost {
           },
           this.opts.cleanup ?? cleanupJob
         )
+        // While a yt-dlp update is pending, no new yt-dlp job starts (the binary is about to be swapped, and the
+        // swap waits for yt-dlp to be idle). Conversions and Internet Archive downloads keep running.
+        this.queue.setStartFilter((job) => this.pendingUpdates.size === 0 || job.input.type !== 'youtube')
         this.queue.load(msg.jobs, msg.connectivity)
         send({ t: 'ready' })
         break
@@ -84,24 +91,42 @@ export class RunnerHost {
       case 'connectivity':
         this.queue?.setConnectivity(msg.state)
         break
-      case 'updateResult': {
-        const resolve = this.pendingUpdates.get(msg.reqId)
-        this.pendingUpdates.delete(msg.reqId)
-        resolve?.(msg.updated)
+      case 'updateResult':
+        this.settleUpdate(msg.reqId, msg.updated)
         break
-      }
       case 'shutdown':
         this.queue?.shutdown()
         break
     }
   }
 
-  private requestUpdate(): Promise<boolean> {
+  /**
+   * Asks main to update yt-dlp for an outdated-extractor retry. Resolves false (the job then fails with
+   * downloader_outdated) if no answer arrives within UPDATE_WAIT_MS.
+   */
+  requestUpdate(): Promise<boolean> {
     const reqId = ++this.reqId
     return new Promise((resolve) => {
       this.pendingUpdates.set(reqId, resolve)
+      const timer = setTimeout(() => this.settleUpdate(reqId, false), this.opts.updateWaitMs ?? UPDATE_WAIT_MS)
+      timer.unref?.()
+      this.updateTimers.set(reqId, timer)
       this.opts.send({ t: 'requestUpdate', reqId })
     })
+  }
+
+  get updatePending(): boolean {
+    return this.pendingUpdates.size > 0
+  }
+
+  private settleUpdate(reqId: number, updated: boolean): void {
+    const resolve = this.pendingUpdates.get(reqId)
+    if (!resolve) return // already timed out or answered
+    this.pendingUpdates.delete(reqId)
+    clearTimeout(this.updateTimers.get(reqId))
+    this.updateTimers.delete(reqId)
+    resolve(updated)
+    this.queue?.kick() // held-back yt-dlp jobs may start now
   }
 
   /** Throttles progress to ~4 messages per second per job, always delivering the latest value. */
