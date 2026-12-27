@@ -1,0 +1,4 @@
+WARNING: [youtube] jNQXAC9IVRw: nsig extraction failed: Some formats may be missing
+         n = EjF0sXHkPpZr2Q ; player = https://www.youtube.com/s/player/6e1dd460/player_ias.vflset/en_US/base.js
+WARNING: [youtube] jNQXAC9IVRw: Signature extraction failed: Some formats may be missing
+ERROR: [youtube] jNQXAC9IVRw: Unable to extract nsig function code (caused by RegexNotFoundError('Unable to extract \x1b[0;94mInitial JS player n function name\x1b[0m; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U')); please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U

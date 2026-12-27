@@ -1,0 +1,10 @@
+{
+  "dir": "/3/items/lecture-flac-only",
+  "files": [
+    { "name": "lecture.flac", "source": "original", "format": "Flac", "size": "52428800", "length": "1800.5" },
+    { "name": "lecture.png", "source": "derivative", "format": "PNG", "size": "10000", "original": "lecture.flac" },
+    { "name": "lecture-flac-only_meta.xml", "source": "original", "format": "Metadata", "size": "900" }
+  ],
+  "metadata": { "identifier": "lecture-flac-only", "mediatype": "audio", "title": "A Lecture on Sound" },
+  "server": "ia600100.us.archive.org"
+}

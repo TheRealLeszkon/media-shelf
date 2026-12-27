@@ -1,0 +1,30 @@
+{
+  "created": 1766812345,
+  "d1": "ia800300.us.archive.org",
+  "dir": "/12/items/jazzalbum1958",
+  "files": [
+    { "name": "01 - Blue Morning.flac", "source": "original", "format": "Flac", "size": "31457280", "length": "245.31", "title": "Blue Morning", "track": "1" },
+    { "name": "01 - Blue Morning.mp3", "source": "derivative", "format": "VBR MP3", "size": "6291456", "length": "245.31", "original": "01 - Blue Morning.flac", "title": "Blue Morning" },
+    { "name": "01 - Blue Morning.ogg", "source": "derivative", "format": "Ogg Vorbis", "size": "4194304", "original": "01 - Blue Morning.flac" },
+    { "name": "01 - Blue Morning_64kb.mp3", "source": "derivative", "format": "64Kbps MP3", "size": "1966080", "original": "01 - Blue Morning.flac" },
+    { "name": "02 - Night Walk.flac", "source": "original", "format": "Flac", "size": "28311552", "length": "220.02", "title": "Night Walk", "track": "2" },
+    { "name": "02 - Night Walk.mp3", "source": "derivative", "format": "VBR MP3", "size": "5767168", "original": "02 - Night Walk.flac", "title": "Night Walk" },
+    { "name": "02 - Night Walk.ogg", "source": "derivative", "format": "Ogg Vorbis", "size": "3670016", "original": "02 - Night Walk.flac" },
+    { "name": "cover.jpg", "source": "original", "format": "JPEG", "size": "524288" },
+    { "name": "__ia_thumb.jpg", "source": "original", "format": "Item Tile", "size": "12000" },
+    { "name": "jazzalbum1958_meta.xml", "source": "original", "format": "Metadata", "size": "1532" },
+    { "name": "jazzalbum1958_files.xml", "source": "original", "format": "Metadata" },
+    { "name": "jazzalbum1958_spectrogram.png", "source": "derivative", "format": "PNG", "size": "200000", "original": "01 - Blue Morning.flac" }
+  ],
+  "files_count": 12,
+  "item_size": 82317000,
+  "metadata": {
+    "identifier": "jazzalbum1958",
+    "mediatype": "audio",
+    "collection": ["78rpm", "audio_music"],
+    "title": "Blue Sessions (1958)",
+    "creator": "The Example Quartet",
+    "licenseurl": "http://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "server": "ia800300.us.archive.org"
+}

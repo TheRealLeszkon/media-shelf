@@ -1,0 +1,4 @@
+[download]  61.2% of   24.71MiB at    2.31MiB/s ETA 00:04
+ERROR: [download] Got error: [Errno 50] Network is down
+ERROR: fragment 1 not found, unable to continue
+ERROR: The read operation timed out
