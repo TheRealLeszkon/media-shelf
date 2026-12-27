@@ -151,7 +151,7 @@ export default function SettingsSection() {
             <input
               className="input grow"
               type="password"
-              aria-label="YouTube API key"
+              aria-label="API key"
               placeholder={settings.apiKeyStatus === 'missing' ? 'Paste your API key' : 'Paste a new key to replace it'}
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
