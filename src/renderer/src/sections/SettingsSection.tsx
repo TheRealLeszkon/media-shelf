@@ -14,6 +14,8 @@ type Msg = { tone: 'error' | 'success' | 'neutral' | 'warning'; text: string } |
 const KEY_STATUS_TEXT = {
   missing: 'No key saved. Search is unavailable until you add one.',
   unchecked: 'Key saved. It will be checked when the app is back online.',
+  /** Shown instead of `unchecked` while online (validation couldn't run, e.g. YouTube didn't answer). */
+  uncheckedOnline: 'Key saved. It hasn’t been checked yet; it will be checked again later.',
   valid: 'Key saved and working.',
   invalid: 'YouTube rejected this key. Search stays unavailable until you save a valid key.'
 } as const
@@ -76,7 +78,10 @@ export default function SettingsSection() {
         setKeyInput('')
         setKeyMsg(
           r.value.apiKeyStatus === 'unchecked'
-            ? { tone: 'warning', text: "Saved. You're offline, so the key will be checked when the app is back online." }
+            ? // 'unchecked' also comes back online when validation couldn't run (YouTube didn't answer).
+              offline
+              ? { tone: 'warning', text: "Saved. You're offline, so the key will be checked when the app is back online." }
+              : { tone: 'warning', text: 'Saved. Couldn’t check the key right now; it will be checked again later.' }
             : { tone: 'success', text: 'Key saved. YouTube search is ready.' }
         )
       } else {
@@ -145,7 +150,7 @@ export default function SettingsSection() {
             YouTube API key
           </h2>
           <p className={`key-status key-status--${settings.apiKeyStatus}`} data-testid="key-status">
-            {KEY_STATUS_TEXT[settings.apiKeyStatus]}
+            {settings.apiKeyStatus === 'unchecked' && !offline ? KEY_STATUS_TEXT.uncheckedOnline : KEY_STATUS_TEXT[settings.apiKeyStatus]}
           </p>
           <form className="row" onSubmit={saveKey}>
             <input

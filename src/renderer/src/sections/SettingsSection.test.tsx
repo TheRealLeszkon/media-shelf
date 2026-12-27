@@ -53,6 +53,16 @@ describe('Settings: API key', () => {
     expect(m.settings.apiKeyStatus).toBe('unchecked')
   })
 
+  it('online save that could not be validated does not claim to be offline', async () => {
+    const m = createMockApi({ settings: { apiKeyStatus: 'missing' } })
+    m.setApiKeyResult = 'unchecked'
+    const { view } = await openSettings(m)
+    saveKey(view, 'AIza-maybe')
+    expect(await view.findByText('Saved. Couldn’t check the key right now; it will be checked again later.')).toBeTruthy()
+    expect(view.queryByText(/You're offline/)).toBeNull()
+    expect(view.getByTestId('key-status').textContent).toBe('Key saved. It hasn’t been checked yet; it will be checked again later.')
+  })
+
   it('removes a key', async () => {
     const { view } = await openSettings()
     fireEvent.click(view.getByRole('button', { name: 'Remove key' }))

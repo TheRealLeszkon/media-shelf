@@ -137,7 +137,8 @@ export class MockMediaShelf {
         { name: '02 Encore.flac', format: 'Flac', sizeBytes: 34_000_000, kind: 'audio', preselected: false }
       ]
     })
-  setApiKeyResult: 'valid' | 'invalid' | null = null
+  /** 'unchecked': online, but the key couldn't be validated right now (main returns ok with status unchecked). */
+  setApiKeyResult: 'valid' | 'invalid' | 'unchecked' | null = null
   chooseFolderResult: Result<Settings | null, 'folder_not_writable'> | { pick: string } = { pick: '/Volumes/External/Media' }
   locateResult: Result<LibraryItem | null, 'not_found' | 'unsupported_file'> | null = null
   toolUpdateVersion: string | null = '2026.12.24'
@@ -267,6 +268,7 @@ export class MockMediaShelf {
         if (!key.trim()) return err('invalid_api_key', 'Enter an API key.')
         if (this.connectivity === 'offline') return ok(this.setSettings({ apiKeyStatus: 'unchecked' }))
         const verdict = this.setApiKeyResult ?? (key.startsWith('bad') ? 'invalid' : 'valid')
+        if (verdict === 'unchecked') return ok(this.setSettings({ apiKeyStatus: 'unchecked' }))
         if (verdict === 'invalid') {
           this.setSettings({ apiKeyStatus: 'invalid' })
           return err('invalid_api_key', 'YouTube rejected this key.')
