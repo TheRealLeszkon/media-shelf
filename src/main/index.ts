@@ -17,6 +17,7 @@ import {
 import type { Platform } from '@shared/types'
 import type { NativeAdapters } from './app/native'
 import { isAllowedExternalUrl } from './app/open-external'
+import { isPermissionAllowed } from './app/permissions'
 import { QuitGuard } from './app/quit-guard'
 import { StartupMetricsRecorder } from './app/startup-metrics'
 import { readTestHooks } from './app/test-hooks'
@@ -369,9 +370,13 @@ function lockDownSessions(appOrigin: string): void {
     })
     contents.on('will-attach-webview', (event) => event.preventDefault())
   })
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'fullscreen' || permission === 'clipboard-sanitized-write')
+  // One policy for requests and checks (app/permissions.ts): clipboard-read only for the app's top frame.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    callback(isPermissionAllowed(permission, { requestingUrl: details.requestingUrl, isMainFrame: details.isMainFrame }, appOrigin))
   })
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) =>
+    isPermissionAllowed(permission, { requestingUrl: details.requestingUrl ?? requestingOrigin, isMainFrame: details.isMainFrame }, appOrigin)
+  )
 }
 
 app.on('window-all-closed', () => app.quit())

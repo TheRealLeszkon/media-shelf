@@ -111,3 +111,25 @@ test('3.2 download folder setting persists across a restart', async () => {
     await quit(second.app)
   }
 })
+
+test('8.7 Cmd/Ctrl+V on the Paste tab (no text field focused) adds the clipboard links', async () => {
+  const { app, win } = await launch({ fixture })
+  try {
+    await go(win, 'Paste')
+    const paste = section(win, 'paste')
+    const box = paste.getByLabel('YouTube or Internet Archive links, one per line')
+    await expect(box).toHaveValue('')
+    const links = 'https://youtu.be/jNQXAC9IVRw\nhttps://archive.org/details/some-item'
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), links)
+    // Focus is on the sidebar button, not a text field.
+    expect(await win.evaluate(() => document.activeElement?.tagName)).not.toBe('TEXTAREA')
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V')
+    await expect(box).toHaveValue(links)
+    // The clipboard-read permission the fallback relies on is granted to the app page itself.
+    const state = await win.evaluate(async () => (await navigator.permissions.query({ name: 'clipboard-read' as PermissionName })).state)
+    expect(state).toBe('granted')
+    expect(await win.evaluate(() => navigator.clipboard.readText())).toBe(links)
+  } finally {
+    await quit(app)
+  }
+})
