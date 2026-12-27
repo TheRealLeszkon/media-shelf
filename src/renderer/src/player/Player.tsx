@@ -17,7 +17,7 @@ import {
 import { mediaUrl, type MediaKind, type PlayRequest } from '@shared/types'
 import { useApi } from '../api/client'
 import { useApp, type Section } from '../state/app'
-import { createYouTubeIframe, loadYouTubeApi, YT_NOT_EMBEDDABLE, YT_STATE, type YTPlayer } from './youtube'
+import { createYouTubeIframe, loadYouTubeApi, YT_ERROR_153, YT_NOT_EMBEDDABLE, YT_STATE, type YTPlayer } from './youtube'
 import { IconClose, IconExpand, IconPause, IconPlay } from '../components/Icons'
 
 export interface NowPlaying {
@@ -28,7 +28,7 @@ export interface NowPlaying {
   poster?: string
 }
 
-export type PlayerStatus = 'loading' | 'ready' | 'not_embeddable' | 'unavailable' | 'load_failed'
+export type PlayerStatus = 'loading' | 'ready' | 'not_embeddable' | 'unverified_app' | 'unavailable' | 'load_failed'
 
 export interface PlayOptions {
   origin: Section
@@ -163,6 +163,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               },
               onError: (e) => {
                 setPlaying(false)
+                if (e.data === YT_ERROR_153) {
+                  // A regression of the D2 Referer fix: make it visible in the logs, not only to the user.
+                  console.error('YouTube player error 153: the embed was refused because YouTube could not verify the app (Referer). See design D2.')
+                  setStatus('unverified_app')
+                  return
+                }
                 setStatus(YT_NOT_EMBEDDABLE.has(e.data) ? 'not_embeddable' : 'unavailable')
               }
             }
@@ -298,7 +304,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   let overlay: ReactNode = null
   if (current && media === 'youtube') {
-    if (status === 'not_embeddable' || status === 'unavailable') {
+    if (status === 'unverified_app') {
+      overlay = (
+        <div className="player__overlay" role="alert">
+          <p className="player__overlay-title">YouTube couldn't verify this app (error 153). Open in browser instead?</p>
+          <button type="button" className="btn btn--primary" onClick={openInBrowser}>
+            Open in browser
+          </button>
+        </div>
+      )
+    } else if (status === 'not_embeddable' || status === 'unavailable') {
       overlay = (
         <div className="player__overlay" role="alert">
           <p className="player__overlay-title">

@@ -38,7 +38,13 @@ declare global {
 export const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } as const
 
 /** IFrame API error codes meaning the owner disabled embedding. */
-export const YT_NOT_EMBEDDABLE = new Set([101, 150, 153])
+export const YT_NOT_EMBEDDABLE = new Set([101, 150])
+
+/**
+ * Error 153: YouTube couldn't verify the embedding app (missing/rejected Referer). Design D2 exists to prevent it,
+ * so it is reported separately (and logged) rather than blamed on the video's owner.
+ */
+export const YT_ERROR_153 = 153
 
 export const IFRAME_API_SRC = 'https://www.youtube.com/iframe_api'
 

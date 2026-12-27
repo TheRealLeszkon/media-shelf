@@ -1,7 +1,7 @@
 // Persistent player (6.1, 6.2, 6.4): one host, large/mini by position only, lazy IFrame API,
 // Error 153 attributes, mini controls, single active player, non-embeddable and lost-connection messages.
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, isShown, openSection, playerHost, renderApp, screen, waitFor, within } from '../test/utils'
 import { FakeYTPlayer, installFakeYouTube } from '../mocks/fakeYouTube'
 import { IFRAME_API_SRC } from './youtube'
@@ -188,6 +188,25 @@ describe('YouTube problems', () => {
     expect(within(host).getByText("This video can't be played in the app.")).toBeTruthy()
     fireEvent.click(within(host).getByRole('button', { name: 'Open in browser' }))
     await waitFor(() => expect(mock.callsTo('app:openExternal')).toEqual([['https://www.youtube.com/watch?v=vid00000000']]))
+  })
+
+  it('reports error 153 as an app-verification problem (not "not embeddable"), logs it, and offers Open in browser', async () => {
+    installFakeYouTube()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const { mock } = await renderApp()
+      await playFirstResult()
+      await iframe()
+      act(() => FakeYTPlayer.instances[0]!.fail(153))
+      const host = playerHost()
+      expect(within(host).getByText("YouTube couldn't verify this app (error 153). Open in browser instead?")).toBeTruthy()
+      expect(within(host).queryByText("This video can't be played in the app.")).toBeNull()
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining('error 153'))
+      fireEvent.click(within(host).getByRole('button', { name: 'Open in browser' }))
+      await waitFor(() => expect(mock.callsTo('app:openExternal')).toEqual([['https://www.youtube.com/watch?v=vid00000000']]))
+    } finally {
+      logged.mockRestore()
+    }
   })
 
   it('shows the lost-connection message when the network drops mid-video, and resumes when back', async () => {
