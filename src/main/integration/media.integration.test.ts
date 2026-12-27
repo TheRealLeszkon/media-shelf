@@ -111,6 +111,35 @@ describe.skipIf(!hasBinaries)('conversions with the real ffmpeg (task 9.1, offli
   }, 60_000)
 })
 
+describe.skipIf(!hasBinaries || !network)('Internet Archive downloads (task 8.5, network)', () => {
+  const ITEM = 'testmp3testfile' // ~200 KB public test item: one MP3 plus an Ogg derivative
+
+  async function download(file: string | null) {
+    const dest = join(dir, `ia-${file ?? 'auto'}`)
+    mkdirSync(dest, { recursive: true })
+    const job = makeJob({ id: `ia${file ? 'f' : 'a'}`, source: 'archive', format: 'mp3', input: { type: 'archive', archiveId: ITEM, file }, options: { destFolder: dest, mp3Bitrate: 320, mp4MaxHeight: 1080 } })
+    const c = ctx()
+    const result = await createExecutor(env())(job, c)
+    return { result, info: (await probe(tools.ffprobe, result.outputPath))!, dest, c }
+  }
+
+  it('downloads the preselected MP3 of an item', async () => {
+    const { result, info, dest, c } = await download(null)
+    expect(result).toMatchObject({ title: 'Test of MP3 File', format: 'mp3', sourceId: ITEM, thumbnailUrl: `https://archive.org/services/img/${ITEM}` })
+    expect(info.audioCodec).toBe('mp3')
+    expect(c.percents.at(-1)).toBe(100)
+    expect(readdirSync(dest)).toEqual(['Test of MP3 File.mp3'])
+  }, 120_000)
+
+  it('converts a non-MP3 file and keeps only the MP3 (spec: FLAC-only item as MP3, same pipeline)', async () => {
+    const { info, dest } = await download('mpthreetest.ogg')
+    expect(info.audioCodec).toBe('mp3')
+    const names = readdirSync(dest)
+    expect(names).toHaveLength(1)
+    expect(names[0]!.endsWith('.mp3')).toBe(true)
+  }, 120_000)
+})
+
 describe.skipIf(!hasBinaries || !network)('YouTube downloads with the real yt-dlp (task 8.3, network)', () => {
   const VIDEO = 'jNQXAC9IVRw' // "Me at the zoo", 19 s, public
 

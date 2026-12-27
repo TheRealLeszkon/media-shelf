@@ -84,7 +84,15 @@ export class JobService {
 
   constructor(private readonly deps: JobServiceDeps) {
     this.store = new JobStore(deps.db)
-    for (const j of this.store.all()) this.jobs.set(j.id, j)
+    for (const j of this.store.all()) {
+      // No runner exists yet at startup: a job persisted as running was interrupted and will restart.
+      if (j.state === 'running') {
+        j.state = 'waiting'
+        j.progress = emptyProgress()
+        this.store.save(j)
+      }
+      this.jobs.set(j.id, j)
+    }
     this.emitJobs = throttle(() => deps.emit.jobs(this.list()), deps.throttleMs ?? JOBS_CHANGED_THROTTLE_MS)
   }
 

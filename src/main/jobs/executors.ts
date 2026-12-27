@@ -9,6 +9,7 @@ import { archiveThumbnailUrl, youtubeThumbnailUrl } from '../library/thumbnails'
 import { OfflineError, type FetchFn } from '../net/errors'
 import { capture, run } from '../tools/proc'
 import type { ToolPaths } from '../tools/paths'
+import { StreamProgressMerger } from '../ytdlp/progress-merger'
 import { buildDownloadArgs, mapYtDlpError, parseLine } from '../ytdlp/ytdlp'
 import type { JobRecord, JobResult } from './protocol'
 import type { ExecContext, Executor } from './queue'
@@ -95,6 +96,7 @@ async function youtube(env: ExecutorEnv, job: JobRecord, ctx: ExecContext): Prom
   for (;;) {
     let title = job.title
     let filePath: string | null = null
+    const merger = new StreamProgressMerger(format === 'mp4' ? 2 : 1)
     const args = buildDownloadArgs({
       url: input.url,
       format,
@@ -116,7 +118,7 @@ async function youtube(env: ExecutorEnv, job: JobRecord, ctx: ExecContext): Prom
           if (!parsed) return
           if (parsed.type === 'progress') {
             const p = parsed.progress
-            ctx.progress({ percent: p.percent, speedBps: p.speedBps, etaSec: p.etaSec })
+            ctx.progress({ percent: merger.update(p.downloadedBytes, p.percent), speedBps: p.speedBps, etaSec: p.etaSec })
           } else if (parsed.type === 'info') {
             if (parsed.title) {
               title = parsed.title

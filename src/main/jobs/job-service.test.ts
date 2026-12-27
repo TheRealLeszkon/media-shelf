@@ -282,6 +282,8 @@ describe('JobService + runner', () => {
     h.host.handle({ t: 'shutdown' })
     // "Reopen": new main-side service + new runner on the same database.
     const db = h.db
+    const reopened = new JobService({ ...h.deps(), db })
+    expect(reopened.list().map((j) => j.state)).toEqual(['waiting', 'waiting', 'waiting']) // before the runner attaches
     h = new Harness(db)
     await tick()
     expect(h.service.list().map((j) => j.title)).toEqual(['R', 'W1', 'W2'])
