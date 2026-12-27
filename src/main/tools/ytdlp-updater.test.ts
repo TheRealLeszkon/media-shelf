@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OfflineError, type FetchFn } from '../net/errors'
 import { binDir, toolPaths } from './paths'
 import { compareVersions, parseFfmpegVersion } from './versions'
@@ -80,6 +80,20 @@ describe('YtDlpUpdater', () => {
     writeFileSync(binPath, 'already-updated-copy')
     await u.ensureCopy() // same version: keep the copy
     expect(readFileSync(binPath, 'utf8')).toBe('already-updated-copy')
+  })
+
+  it('skips version checks on later launches and refreshes the copy when a newer app bundles a newer yt-dlp', async () => {
+    const getVersion = vi.fn(async (bin: string) => (readFileSync(bin, 'utf8').includes('v2') ? '2027.02.01' : '2026.12.12'))
+    const binPath = join(dir, 'appdata', 'yt-dlp')
+    const bundledPath = join(dir, 'bundled-yt-dlp')
+    writeFileSync(bundledPath, 'bundled v1')
+    const make = () => new YtDlpUpdater({ binPath, bundledPath, fetchFn: feed(), platform: 'darwin', arch: 'arm64', getVersion, isIdle: () => true, idlePollMs: 5 })
+    await make().ensureCopy()
+    await make().ensureCopy()
+    expect(getVersion).not.toHaveBeenCalled() // first run copies without asking; second run trusts the marker
+    writeFileSync(bundledPath, 'bundled v2 (app update)')
+    await make().ensureCopy()
+    expect(readFileSync(binPath, 'utf8')).toBe('bundled v2 (app update)')
   })
 
   it('installs a newer release after verifying its SHA-256', async () => {

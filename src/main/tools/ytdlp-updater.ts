@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmod, copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { FetchFn } from '../net/errors'
 import { OfflineError } from '../net/errors'
@@ -67,20 +67,29 @@ export class YtDlpUpdater {
   /** Copies the bundled binary into app data if missing, or if the bundled one is newer (after an app update). */
   async ensureCopy(): Promise<void> {
     const { binPath, bundledPath } = this.deps
+    // A marker of the bundled binary's size+mtime avoids starting yt-dlp (slow) on every launch:
+    // versions are compared only when the app shipped a different bundled binary.
+    const marker = `${binPath}.bundled`
+    const bundled = await stat(bundledPath)
+    const stamp = `${bundled.size}:${Math.round(bundled.mtimeMs)}`
     let needCopy = false
     try {
       await stat(binPath)
+      const seen = await readFile(marker, 'utf8').catch(() => '')
+      if (seen === stamp) return
       const [have, shipped] = await Promise.all([this.deps.getVersion(binPath), this.deps.getVersion(bundledPath)])
       if (!have || (shipped && compareVersions(shipped, have) > 0)) needCopy = true
     } catch {
       needCopy = true
     }
-    if (!needCopy) return
-    await mkdir(dirname(binPath), { recursive: true })
-    const tmp = `${binPath}.copy`
-    await copyFile(bundledPath, tmp)
-    if (this.deps.platform !== 'win32') await chmod(tmp, 0o755)
-    await this.swapWhenIdle(tmp)
+    if (needCopy) {
+      await mkdir(dirname(binPath), { recursive: true })
+      const tmp = `${binPath}.copy`
+      await copyFile(bundledPath, tmp)
+      if (this.deps.platform !== 'win32') await chmod(tmp, 0o755)
+      if (!(await this.swapWhenIdle(tmp))) return
+    }
+    await writeFile(marker, stamp)
   }
 
   /** Checks the release feed and installs a newer verified binary. Concurrent calls share one run. */

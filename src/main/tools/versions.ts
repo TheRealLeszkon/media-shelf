@@ -1,7 +1,8 @@
 import { capture } from './proc'
 
 export async function ytDlpVersion(bin: string): Promise<string | null> {
-  const out = await capture(bin, ['--version'])
+  // The one-file yt-dlp build unpacks itself on start, which can take a while on a cold disk.
+  const out = await capture(bin, ['--version'], 60_000)
   const v = out?.trim().split(/\s+/)[0]
   return v ? v : null
 }
