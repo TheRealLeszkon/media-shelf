@@ -24,7 +24,7 @@ describe('buildConversionArgs', () => {
     for (const a of [mac, win]) {
       expect(after(a, '-c:a')).toBe('aac')
       expect(after(a, '-f')).toBe('mp4')
-      expect(a).not.toContain('-vf') // compatible keeps the source resolution
+      expect(after(a, '-vf')).toBe('scale=trunc(iw/2)*2:trunc(ih/2)*2') // compatible keeps the size (rounded to even)
     }
   })
 
@@ -35,8 +35,18 @@ describe('buildConversionArgs', () => {
 
   it('MP4 smaller never upscales (480p stays 480p, 720p stays 720p)', () => {
     for (const h of [480, 720]) {
-      expect(buildConversionArgs({ preset: 'mp4_smaller', input: 'i', output: 'o', info: video(h), platform: 'darwin' })).not.toContain('-vf')
+      expect(after(buildConversionArgs({ preset: 'mp4_smaller', input: 'i', output: 'o', info: video(h), platform: 'darwin' }), '-vf')).toBe('scale=trunc(iw/2)*2:trunc(ih/2)*2')
     }
+  })
+
+  it('forces even dimensions for every H.264 encode (odd sizes fail with yuv420p)', () => {
+    for (const preset of ['mp4_compatible', 'mp4_smaller'] as const) {
+      const a = buildConversionArgs({ preset, input: 'i', output: 'o', info: video(241), platform: 'win32' })
+      expect(after(a, '-vf')).toBe('scale=trunc(iw/2)*2:trunc(ih/2)*2')
+      expect(a.indexOf('-vf')).toBeLessThan(a.indexOf('-c:v'))
+    }
+    const fix = buildH264AacFixArgs('in.webm', 'out.mp4', { hasVideo: true, hasAudio: true, height: 241, videoCodec: 'vp9', audioCodec: 'aac', formatName: 'matroska,webm', durationSec: 1 } as MediaInfo, 'darwin')!
+    expect(after(fix, '-vf')).toBe('scale=trunc(iw/2)*2:trunc(ih/2)*2')
   })
 
   it('drops audio for silent videos', () => {

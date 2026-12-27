@@ -27,10 +27,10 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-function env(): ExecutorEnv {
+function env(platform: NodeJS.Platform = process.platform): ExecutorEnv {
   return {
     tools,
-    platform: process.platform,
+    platform,
     cacheDir: join(dir, 'cache'),
     fetchFn: fetch,
     requestUpdate: async () => false,
@@ -55,22 +55,25 @@ const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('
 describe.skipIf(!hasBinaries)('conversions with the real ffmpeg (task 9.1, offline)', () => {
   let video4k: string
   let video480: string
+  let videoOdd: string
   let song: string
 
   beforeAll(async () => {
     const av = (w: number, h: number) => ['-f', 'lavfi', '-i', `testsrc2=size=${w}x${h}:rate=10:duration=1`, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest']
     video4k = await makeSample('uhd.mov', av(3840, 2160))
     video480 = await makeSample('small.mp4', av(854, 480))
+    // Odd width and height: testsrc (not testsrc2, which rounds) in 4:4:4 FFV1 keeps 321x241; yuv420p H.264 can't.
+    videoOdd = await makeSample('odd.mkv', ['-f', 'lavfi', '-i', 'testsrc=size=321x241:rate=10:duration=1', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-pix_fmt', 'yuv444p', '-c:v', 'ffv1', '-c:a', 'aac', '-shortest'])
     song = await makeSample('song.mp3', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libmp3lame', '-b:a', '128k'])
   }, 60_000)
 
-  async function convert(input: string, preset: 'mp3_320' | 'mp4_compatible' | 'mp4_smaller' | 'extract_audio', output: 'download_folder' | 'next_to_original' = 'download_folder') {
+  async function convert(input: string, preset: 'mp3_320' | 'mp4_compatible' | 'mp4_smaller' | 'extract_audio', output: 'download_folder' | 'next_to_original' = 'download_folder', platform: NodeJS.Platform = process.platform) {
     const out = join(dir, `out-${preset}-${Math.random().toString(36).slice(2)}`)
     mkdirSync(out)
     const destFolder = output === 'next_to_original' ? join(input, '..') : out
     const job = makeJob({ id: `c${Math.random().toString(36).slice(2)}`, kind: 'conversion', input: { type: 'conversion', inputPath: input, preset, output }, options: { destFolder, mp3Bitrate: 320, mp4MaxHeight: 1080 } })
     const c = ctx()
-    const result = await createExecutor(env())(job, c)
+    const result = await createExecutor(env(platform))(job, c)
     return { result, info: (await probe(tools.ffprobe, result.outputPath))!, c }
   }
 
@@ -89,6 +92,18 @@ describe.skipIf(!hasBinaries)('conversions with the real ffmpeg (task 9.1, offli
   it('MP4 compatible keeps the source resolution', async () => {
     const { info } = await convert(video480, 'mp4_compatible')
     expect(info).toMatchObject({ height: 480, videoCodec: 'h264', audioCodec: 'aac' })
+  }, 60_000)
+
+  it('encodes an odd-sized (321x241) source by rounding to even dimensions, for both MP4 presets and both encoders', async () => {
+    expect((await probe(tools.ffprobe, videoOdd))).toMatchObject({ width: 321, height: 241 })
+    // win32 = libx264 (rejects odd sizes outright); darwin = VideoToolbox.
+    for (const platform of ['win32', 'darwin'] as const) {
+      if (platform === 'darwin' && process.platform !== 'darwin') continue
+      for (const preset of ['mp4_compatible', 'mp4_smaller'] as const) {
+        const { info } = await convert(videoOdd, preset, 'download_folder', platform)
+        expect(info).toMatchObject({ width: 320, height: 240, videoCodec: 'h264', audioCodec: 'aac' })
+      }
+    }
   }, 60_000)
 
   it('Extract audio writes a 320 kbps MP3', async () => {

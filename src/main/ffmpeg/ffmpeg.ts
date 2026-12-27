@@ -70,6 +70,15 @@ export function presetExtension(preset: ConversionPreset): 'mp3' | 'mp4' {
 
 export const SMALLER_MAX_HEIGHT = 720
 
+/** yuv420p H.264 needs even width and height; this rounds odd sizes down by one pixel (e.g. 321x241 -> 320x240). */
+export const EVEN_SIZE_FILTER = 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
+
+/** Video filter for an H.264 encode: the 720p cap for MP4 smaller (-2 keeps the width even), else even sizes. */
+export function h264ScaleFilter(height: number | null, capHeight: number | null): string {
+  if (capHeight !== null && height !== null && height > capHeight) return `scale=-2:${capHeight}`
+  return EVEN_SIZE_FILTER
+}
+
 export interface ConversionArgsInput {
   preset: ConversionPreset
   input: string
@@ -99,7 +108,7 @@ export function buildConversionArgs(i: ConversionArgsInput): string[] {
     case 'mp4_compatible':
     case 'mp4_smaller': {
       const smaller = i.preset === 'mp4_smaller'
-      const scale = smaller && i.info.height !== null && i.info.height > SMALLER_MAX_HEIGHT ? ['-vf', `scale=-2:${SMALLER_MAX_HEIGHT}`] : []
+      const scale = ['-vf', h264ScaleFilter(i.info.height, smaller ? SMALLER_MAX_HEIGHT : null)]
       const audio = i.info.hasAudio ? ['-map', '0:a:0', '-c:a', 'aac', '-b:a', smaller ? '128k' : '192k'] : ['-an']
       return [...head, '-map', '0:v:0', ...scale, ...h264(i.platform, smaller), ...audio, '-sn', '-dn', '-movflags', '+faststart', '-f', 'mp4', i.output]
     }
@@ -113,7 +122,7 @@ export function buildH264AacFixArgs(input: string, output: string, info: MediaIn
   if (videoOk && audioOk && info.formatName?.includes('mp4')) return null
   return [
     '-hide_banner', '-nostdin', '-y', '-progress', 'pipe:1', '-nostats', '-loglevel', 'error', '-i', input,
-    ...(info.hasVideo ? ['-map', '0:v:0', ...(videoOk ? ['-c:v', 'copy'] : h264(platform, false))] : []),
+    ...(info.hasVideo ? ['-map', '0:v:0', ...(videoOk ? ['-c:v', 'copy'] : ['-vf', EVEN_SIZE_FILTER, ...h264(platform, false)])] : []),
     ...(info.hasAudio ? ['-map', '0:a:0', ...(audioOk ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'])] : []),
     '-movflags', '+faststart', '-f', 'mp4', output
   ]
