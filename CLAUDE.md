@@ -1,0 +1,1 @@
+- v1 product and technical decisions (stack, UX, downloads, scope, open risks): see [docs/decisions.md](docs/decisions.md).
