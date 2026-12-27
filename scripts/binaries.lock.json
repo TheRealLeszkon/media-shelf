@@ -1,0 +1,145 @@
+{
+  "$comment": "Pinned third-party binaries bundled as extraResources. Each artifact is downloaded from `url`, checked against `sha256`, optionally extracted (`archive: \"zip\"`), and each entry in `files` is copied to resources/bin/<platform>/<to>. File sha256 values are the extracted binaries, so re-runs can skip work. To bump a version: change url + sha256, set the file sha256 values to null, run `node scripts/fetch-binaries.mjs --platform all --update-lock`.",
+  "platforms": {
+    "darwin-arm64": [
+      {
+        "tool": "ffmpeg",
+        "version": "9.1 (martin-riedl.de static arm64 build 1795207104_9.1)",
+        "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip",
+        "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
+        "archive": "zip",
+        "files": [
+          {
+            "from": "ffmpeg",
+            "to": "ffmpeg",
+            "sha256": "bc18dd239c4e699e080f0d92d3707004a160da54e12f8d4946e4145080143d40"
+          }
+        ]
+      },
+      {
+        "tool": "ffprobe",
+        "version": "9.1 (martin-riedl.de static arm64 build 1795207104_9.1)",
+        "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffprobe.zip",
+        "sha256": "6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd",
+        "archive": "zip",
+        "files": [
+          {
+            "from": "ffprobe",
+            "to": "ffprobe",
+            "sha256": "9f0f5582b5d59c26279309b71fa8d7e2cec23910a2dfb0212e6724f2e18a521d"
+          }
+        ]
+      },
+      {
+        "tool": "yt-dlp",
+        "version": "2026.12.12",
+        "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos",
+        "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619",
+        "archive": null,
+        "files": [
+          {
+            "to": "yt-dlp",
+            "sha256": "1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619"
+          }
+        ]
+      },
+      {
+        "tool": "deno",
+        "version": "2.9.10",
+        "url": "https://github.com/denoland/deno/releases/download/v2.9.10/deno-aarch64-apple-darwin.zip",
+        "sha256": "ca251cc3a3e5372d6e3e45fe897f618b85b810996d23397d5c07c2581e7d0b85",
+        "archive": "zip",
+        "files": [
+          {
+            "from": "deno",
+            "to": "deno",
+            "sha256": "90b73e204e819c4acdc3ee8be3cbff1730c42a64789dbd0914b6f92523d81c4d"
+          }
+        ]
+      }
+    ],
+    "win32-x64": [
+      {
+        "tool": "ffmpeg+ffprobe",
+        "version": "n9.1-7-gb19b76de55 (BtbN autobuild-2026-11-30-12-45, win64-gpl-shared-9.1)",
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1.zip",
+        "sha256": "65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4",
+        "archive": "zip",
+        "files": [
+          {
+            "from": "bin/ffmpeg.exe",
+            "to": "ffmpeg.exe",
+            "sha256": "eb04ccd17722e93b97c55f0ef3aba3bc2c099e6763f235b784f3fc7aec4d74c5"
+          },
+          {
+            "from": "bin/ffprobe.exe",
+            "to": "ffprobe.exe",
+            "sha256": "04897dff7f28848751cd4a4064d1ed2c1b55ecd377c42770da78d72abc2092a8"
+          },
+          {
+            "from": "bin/avcodec-63.dll",
+            "to": "avcodec-63.dll",
+            "sha256": "4f26d2dc3f23bbc0c8d2b569d3e86e0f44a476e6582b483b679ab31b6a8d4cbd"
+          },
+          {
+            "from": "bin/avdevice-63.dll",
+            "to": "avdevice-63.dll",
+            "sha256": "76d2b43e8062a00d7e4301a61e0c4348bcf5290d6bea93895e7871d1fa8ec6eb"
+          },
+          {
+            "from": "bin/avfilter-12.dll",
+            "to": "avfilter-12.dll",
+            "sha256": "c21b5fa6f8831c5f5be86be22fdb42e23be9d1923c7f6eb37f744d65403e0b38"
+          },
+          {
+            "from": "bin/avformat-63.dll",
+            "to": "avformat-63.dll",
+            "sha256": "fc4a98de8ac3a201acf0e6e49d8685123f7813270ff3aa8fdcd61846d2aebdeb"
+          },
+          {
+            "from": "bin/avutil-61.dll",
+            "to": "avutil-61.dll",
+            "sha256": "c338e2d030d19b166eb7b12b1813fe0560f955148fc6d0fba1152e438bfa700a"
+          },
+          {
+            "from": "bin/swresample-7.dll",
+            "to": "swresample-7.dll",
+            "sha256": "875da76366f7b13cdd60431837620300d9a3544ee29668af028b04efba284690"
+          },
+          {
+            "from": "bin/swscale-10.dll",
+            "to": "swscale-10.dll",
+            "sha256": "98a3e4ee2e651d235ad47bc61579412396955afd0704bc8b3433890cce77ca26"
+          }
+        ]
+      },
+      {
+        "tool": "yt-dlp",
+        "version": "2026.12.12",
+        "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe",
+        "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6",
+        "archive": null,
+        "files": [
+          {
+            "to": "yt-dlp.exe",
+            "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"
+          }
+        ]
+      },
+      {
+        "tool": "deno",
+        "version": "2.9.10",
+        "url": "https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip",
+        "sha256": "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
+        "archive": "zip",
+        "files": [
+          {
+            "from": "deno.exe",
+            "to": "deno.exe",
+            "sha256": "428008ea031e5de664a50d321e1f628bde45d6d40d333e861868b1af412340b2"
+          }
+        ]
+      }
+    ]
+  }
+}
