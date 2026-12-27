@@ -2,8 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; img-src 'self' media: https://i.ytimg.com data:; media-src 'self' media:; style-src 'self' 'unsafe-inline'; connect-src 'self'" />
+    <!-- YouTube IFrame API: iframe_api + widget script from www.youtube.com (loaded lazily on first play),
+         player frame from www.youtube.com, thumbnails from i.ytimg.com. Local files and cached thumbnails via media:. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; img-src 'self' media: https://i.ytimg.com data:; media-src 'self' media:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="dark light" />
+    <style>
+      html { background: #1d1d1f; }
+      @media (prefers-color-scheme: light) { html { background: #ffffff; } }
+    </style>
     <title>media-shelf</title>
   </head>
   <body>
