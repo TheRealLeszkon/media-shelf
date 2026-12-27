@@ -1,0 +1,13 @@
+{
+  "dir": "/27/items/night_of_the_living_dead",
+  "files": [
+    { "name": "night_of_the_living_dead.avi", "source": "original", "format": "Cinepack", "size": "1489620992", "length": "5728.10", "height": "480", "width": "640" },
+    { "name": "night_of_the_living_dead.mp4", "source": "derivative", "format": "h.264", "size": "786432000", "original": "night_of_the_living_dead.avi", "height": "480", "width": "640" },
+    { "name": "night_of_the_living_dead_512kb.mp4", "source": "derivative", "format": "512Kb MPEG4", "size": "367001600", "original": "night_of_the_living_dead.avi", "height": "240", "width": "320" },
+    { "name": "night_of_the_living_dead.ogv", "source": "derivative", "format": "Ogg Video", "size": "300000000", "original": "night_of_the_living_dead.avi" },
+    { "name": "night_of_the_living_dead.gif", "source": "derivative", "format": "Animated GIF", "size": "300000", "original": "night_of_the_living_dead.avi" },
+    { "name": "night_of_the_living_dead.thumbs/night_of_the_living_dead_000001.jpg", "source": "derivative", "format": "Thumbnail", "size": "5000", "original": "night_of_the_living_dead.avi" }
+  ],
+  "metadata": { "identifier": "night_of_the_living_dead", "mediatype": "movies", "title": "Night of the Living Dead" },
+  "server": "ia800500.us.archive.org"
+}

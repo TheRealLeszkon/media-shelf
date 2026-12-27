@@ -1,0 +1,7 @@
+{
+  "files": [
+    { "name": "clip.ogv", "source": "original", "format": "Ogg Video", "size": "1048576", "height": "360" },
+    { "name": "clip.webm", "source": "derivative", "format": "WebM", "size": "900000", "original": "clip.ogv" }
+  ],
+  "metadata": { "identifier": "ogvclip", "mediatype": "movies", "title": ["Open Clip", "Alt title"] }
+}
