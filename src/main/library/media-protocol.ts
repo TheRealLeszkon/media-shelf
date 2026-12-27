@@ -62,6 +62,39 @@ function notFound(): Response {
   return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } })
 }
 
+function originOf(value: string | null | undefined): string | null {
+  if (!value) return null
+  try {
+    const o = new URL(value).origin
+    return o === 'null' ? null : o
+  } catch {
+    return null
+  }
+}
+
+export interface MediaRequestInitiator {
+  /** URL of the frame that made the request (Electron webRequest `details.frame`), if known. */
+  frameUrl?: string | null
+  /** False when the frame has a parent (an iframe such as the YouTube embed). */
+  isTopFrame?: boolean
+  /** `details.referrer`, used only when the frame is no longer available. */
+  referrer?: string | null
+  /** No web contents, no frame and no referrer: a request the main process itself made (net.fetch). */
+  fromMainProcess?: boolean
+}
+
+/**
+ * media:// is only for the app's own page: requests from the YouTube iframe, other origins or unknown initiators
+ * are refused. Chromium sends no Referer/Origin header to the protocol handler for media element loads, so this is
+ * decided from the webRequest details (requesting frame) instead.
+ */
+export function isAllowedMediaInitiator(i: MediaRequestInitiator, appOrigins: readonly string[]): boolean {
+  if (i.frameUrl) return i.isTopFrame === true && appOrigins.includes(originOf(i.frameUrl) ?? '')
+  if (i.fromMainProcess && !i.referrer) return true
+  const ref = originOf(i.referrer)
+  return ref !== null && appOrigins.includes(ref)
+}
+
 export async function handleMediaRequest(request: Request, lookup: MediaLookup): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 })
   let url: URL

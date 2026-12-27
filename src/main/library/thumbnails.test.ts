@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,6 +26,17 @@ describe('ThumbnailCache', () => {
     const path = cache.pathById(a!)!
     expect(path.endsWith('.jpg')).toBe(true)
     expect(readFileSync(path, 'utf8')).toBe('JPEGDATA')
+  })
+
+  it('uses random ids, not ones derived from the URL', async () => {
+    const fetchFn = async () => new Response(Buffer.from('JPEGDATA'), { headers: { 'content-type': 'image/jpeg' } })
+    const url = youtubeThumbnailUrl('abcdefghijk')
+    const a = await new ThumbnailCache(openDatabase(':memory:'), join(dir, 'a'), fetchFn).cache(url)
+    const b = await new ThumbnailCache(openDatabase(':memory:'), join(dir, 'b'), fetchFn).cache(url)
+    expect(a).toMatch(/^[0-9a-f]{32}$/)
+    expect(b).toMatch(/^[0-9a-f]{32}$/)
+    expect(a).not.toBe(b) // same URL, different install: unguessable
+    expect(a).not.toBe(createHash('sha256').update(url).digest('hex').slice(0, 32))
   })
 
   it('never throws and refuses non-allowlisted hosts', async () => {

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Db } from '../db/database'
@@ -67,7 +67,8 @@ export class ThumbnailCache {
       const ext = EXT_BY_TYPE[type] ?? 'jpg'
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length === 0 || buf.length > MAX_BYTES) return null
-      const id = createHash('sha256').update(url).digest('hex').slice(0, 32)
+      // Random, not derived from the URL: a page that knows a thumbnail URL can't guess its media:// id.
+      const id = randomBytes(16).toString('hex')
       await mkdir(this.dir, { recursive: true })
       const path = join(this.dir, `${id}.${ext}`)
       const tmp = `${path}.tmp`

@@ -33,7 +33,7 @@ import { JobService } from './jobs/job-service'
 import { RunnerSupervisor, type ChildLike } from './jobs/runner-supervisor'
 import { LibraryActions } from './library/library-actions'
 import { LibraryStore } from './library/library-store'
-import { handleMediaRequest, MEDIA_SCHEME } from './library/media-protocol'
+import { handleMediaRequest, isAllowedMediaInitiator, MEDIA_SCHEME } from './library/media-protocol'
 import { ThumbnailCache } from './library/thumbnails'
 import { LinkService } from './links/link-service'
 import { archiveItemUrl } from './links/parse'
@@ -220,7 +220,16 @@ async function main(): Promise<void> {
     appOrigin = server.origin
   }
 
-  // media:// serves Library files and cached thumbnails by ID only (D4).
+  // media:// serves Library files and cached thumbnails by ID only (D4), and only to the app's own top frame:
+  // requests from the YouTube iframe or any other origin are cancelled before they reach the handler.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: [`${MEDIA_SCHEME}://*/*`] }, (details, callback) => {
+    const frame = details.frame
+    const allowed = isAllowedMediaInitiator(
+      { frameUrl: frame?.url ?? null, isTopFrame: frame ? !frame.parent : undefined, referrer: details.referrer, fromMainProcess: details.webContentsId === undefined && !frame },
+      [appOrigin]
+    )
+    callback({ cancel: !allowed })
+  })
   protocol.handle(MEDIA_SCHEME, (request) =>
     handleMediaRequest(request, { item: (id) => library.pathById(id), thumb: (id) => thumbnails.pathById(id) })
   )

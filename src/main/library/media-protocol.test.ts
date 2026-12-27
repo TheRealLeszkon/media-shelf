@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mediaUrl } from '@shared/types'
-import { handleMediaRequest, parseRange, type MediaLookup } from './media-protocol'
+import { handleMediaRequest, isAllowedMediaInitiator, parseRange, type MediaLookup } from './media-protocol'
 
 let dir: string
 let lookup: MediaLookup
@@ -70,6 +70,30 @@ describe('media:// protocol', () => {
     const res = await get(mediaUrl('item', 'item-1'), {}, 'HEAD')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-length')).toBe('1000')
+  })
+})
+
+describe('media:// initiator check', () => {
+  const APP = 'http://127.0.0.1:47831'
+
+  it('allows the app origin top frame', () => {
+    expect(isAllowedMediaInitiator({ frameUrl: `${APP}/`, isTopFrame: true, referrer: `${APP}/` }, [APP])).toBe(true)
+    expect(isAllowedMediaInitiator({ frameUrl: null, referrer: `${APP}/` }, [APP])).toBe(true) // frame already gone
+    expect(isAllowedMediaInitiator({ frameUrl: null, referrer: '', fromMainProcess: true }, [APP])).toBe(true) // main's own net.fetch
+  })
+
+  it('refuses the YouTube iframe, other origins, subframes and unknown initiators', () => {
+    const cases = [
+      { frameUrl: 'https://www.youtube.com/embed/abc', isTopFrame: false, referrer: 'https://www.youtube.com/' },
+      { frameUrl: `${APP}/`, isTopFrame: false, referrer: `${APP}/` },
+      { frameUrl: 'https://evil.test/', isTopFrame: true, referrer: `${APP}/` },
+      { frameUrl: 'http://127.0.0.1:9999/', isTopFrame: true },
+      { frameUrl: null, referrer: 'https://www.youtube.com/' },
+      { frameUrl: null, referrer: '' },
+      { frameUrl: null, referrer: 'https://www.youtube.com/sw.js', fromMainProcess: true },
+      {}
+    ]
+    for (const c of cases) expect(isAllowedMediaInitiator(c, [APP])).toBe(false)
   })
 })
 

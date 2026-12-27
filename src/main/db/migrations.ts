@@ -109,5 +109,19 @@ export const MIGRATIONS: Migration[] = [
         input_ready_ms INTEGER
       );
     `
+  },
+  {
+    // Thumbnail ids used to be sha256(url), so anyone knowing a thumbnail URL could guess its media:// id.
+    // Give every cached thumbnail a random id and repoint Library items and History entries (files stay put).
+    version: 2,
+    sql: `
+      CREATE TEMP TABLE thumb_ids AS SELECT id AS old_id, lower(hex(randomblob(16))) AS new_id FROM thumbnails;
+      UPDATE library_items SET thumbnail_id = (SELECT new_id FROM thumb_ids WHERE old_id = library_items.thumbnail_id)
+        WHERE thumbnail_id IN (SELECT old_id FROM thumb_ids);
+      UPDATE history_entries SET thumbnail_id = (SELECT new_id FROM thumb_ids WHERE old_id = history_entries.thumbnail_id)
+        WHERE thumbnail_id IN (SELECT old_id FROM thumb_ids);
+      UPDATE thumbnails SET id = (SELECT new_id FROM thumb_ids WHERE old_id = thumbnails.id);
+      DROP TABLE thumb_ids;
+    `
   }
 ]

@@ -32,12 +32,13 @@ describe('database migrations', () => {
     const file = join(dir, 'test.db')
     const db = openDatabase(file)
     db.prepare("INSERT INTO settings (key, value) VALUES ('a', '1')").run()
-    expect(migrate(db)).toBe(1)
-    expect(migrate(db)).toBe(1)
+    const latest = MIGRATIONS.at(-1)!.version
+    expect(migrate(db)).toBe(latest)
+    expect(migrate(db)).toBe(latest)
     db.close()
     const again = openDatabase(file)
-    expect(schemaVersion(again)).toBe(1)
-    expect({ ...(again.prepare('SELECT COUNT(*) AS n FROM schema_version').get() as object) }).toEqual({ n: 1 })
+    expect(schemaVersion(again)).toBe(latest)
+    expect({ ...(again.prepare('SELECT COUNT(*) AS n FROM schema_version').get() as object) }).toEqual({ n: MIGRATIONS.length })
     expect({ ...(again.prepare("SELECT value FROM settings WHERE key='a'").get() as object) }).toEqual({ value: '1' })
     expect({ ...(again.prepare('PRAGMA journal_mode').get() as object) }).toEqual({ journal_mode: 'wal' })
     again.close()
@@ -45,12 +46,13 @@ describe('database migrations', () => {
 
   it('applies only newer migrations and rolls back a failing one', () => {
     const db = openDatabase(':memory:')
-    const extra = [...MIGRATIONS, { version: 2, sql: 'CREATE TABLE extra (x INTEGER);' }]
-    expect(migrate(db, extra)).toBe(2)
+    const next = MIGRATIONS.at(-1)!.version + 1
+    const extra = [...MIGRATIONS, { version: next, sql: 'CREATE TABLE extra (x INTEGER);' }]
+    expect(migrate(db, extra)).toBe(next)
     expect(tables(db)).toContain('extra')
-    const broken = [...extra, { version: 3, sql: 'CREATE TABLE ok3 (x INTEGER); THIS IS NOT SQL;' }]
+    const broken = [...extra, { version: next + 1, sql: 'CREATE TABLE ok3 (x INTEGER); THIS IS NOT SQL;' }]
     expect(() => migrate(db, broken)).toThrow()
-    expect(schemaVersion(db)).toBe(2)
+    expect(schemaVersion(db)).toBe(next)
     expect(tables(db)).not.toContain('ok3')
   })
 
@@ -76,5 +78,20 @@ describe('ftsQuery', () => {
     expect(ftsQuery('a"b OR c')).toBe('"a"* "b"* "OR"* "c"*')
     expect(ftsQuery(' - ')).toBeNull()
     expect(ftsQuery(undefined)).toBeNull()
+  })
+
+  it('migration 2 gives existing thumbnails random ids and keeps Library and History pointing at them', () => {
+    const db = openDatabase(':memory:', MIGRATIONS.filter((m) => m.version < 2))
+    const old = 'a'.repeat(32)
+    db.prepare("INSERT INTO thumbnails (id, url, path, created_at) VALUES (?, 'https://i.ytimg.com/vi/x/mqdefault.jpg', '/t/a.jpg', 1)").run(old)
+    db.prepare("INSERT INTO library_items (id, path, title, source, format, kind, size, created_at, thumbnail_id) VALUES ('l1', '/a.mp3', 'A', 'youtube', 'mp3', 'audio', 1, 1, ?)").run(old)
+    db.prepare("INSERT INTO history_entries (id, type, payload, search_text, thumbnail_id, created_at) VALUES ('h1', 'play', '{}', 'A', ?, 1)").run(old)
+    migrate(db)
+    const t = db.prepare('SELECT id, path FROM thumbnails').get() as { id: string; path: string }
+    expect(t.id).toMatch(/^[0-9a-f]{32}$/)
+    expect(t.id).not.toBe(old)
+    expect(t.path).toBe('/t/a.jpg')
+    expect((db.prepare("SELECT thumbnail_id AS t FROM library_items WHERE id = 'l1'").get() as { t: string }).t).toBe(t.id)
+    expect((db.prepare("SELECT thumbnail_id AS t FROM history_entries WHERE id = 'h1'").get() as { t: string }).t).toBe(t.id)
   })
 })
