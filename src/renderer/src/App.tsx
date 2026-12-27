@@ -3,6 +3,7 @@
 
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import type { MediaShelfApi } from '@shared/ipc'
+import type { Connectivity } from '@shared/types'
 import { ApiProvider, useApi } from './api/client'
 import { AppProvider, SECTIONS, useApp, type BootData, type Section } from './state/app'
 import { PlayerProvider, usePlayer } from './player/Player'
@@ -51,11 +52,18 @@ function Boot() {
 
   useEffect(() => {
     let live = true
-    Promise.all([api.invoke('app:getPlatform'), api.invoke('connectivity:get'), api.invoke('settings:get')]).then(
-      ([platform, connectivity, settings]) => {
+    // connectivity:get answers once the startup probe settles (up to ~1.5 s). The shell doesn't wait for it: it
+    // renders as soon as platform and settings arrive, and AppProvider applies the settled state when it comes.
+    let settled: Connectivity | null = null
+    const connectivity = api.invoke('connectivity:get').then(
+      (c) => (settled = c),
+      () => 'online' as const
+    )
+    Promise.all([api.invoke('app:getPlatform'), api.invoke('settings:get')]).then(
+      ([platform, settings]) => {
         if (!live) return
         document.documentElement.dataset['platform'] = platform
-        setBoot({ platform, connectivity, settings })
+        setBoot({ platform, settings, connectivity: settled, settledConnectivity: connectivity })
       },
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e))
     )
@@ -90,7 +98,7 @@ function Boot() {
       </div>
     )
   }
-  if (!boot) return <div className="app app--booting" aria-busy="true" />
+  if (!boot) return <div className="app app--booting" aria-busy="true"><div className="titlebar" aria-hidden="true" /></div>
   return (
     <AppProvider boot={boot}>
       <PlayerProvider>

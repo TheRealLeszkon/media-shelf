@@ -2,7 +2,7 @@ import type { HistoryPayload, Platform, PlayRequest } from '@shared/types'
 import { MEDIA_EXTENSIONS, type NativeAdapters } from '../app/native'
 import { isAllowedExternalUrl } from '../app/open-external'
 import type { StartupMetricsRecorder } from '../app/startup-metrics'
-import type { ConnectivityMonitor } from '../connectivity/monitor'
+import { STARTUP_PROBE_TIMEOUT_MS, type ConnectivityMonitor } from '../connectivity/monitor'
 import { appError } from '../errors'
 import type { MediaInfo } from '../ffmpeg/ffmpeg'
 import { probeFiles } from '../ffmpeg/probe-service'
@@ -86,7 +86,9 @@ export function createHandlers(ctx: HandlerContext): Handlers {
     'tools:checkYtDlpUpdate': () => ctx.tools.checkYtDlpUpdate(),
 
     // ----- connectivity -----
-    'connectivity:get': () => ctx.connectivity.whenInitialized(ctx.startupProbeWaitMs ?? 800),
+    // Answers with the first settled state: waits for the (1.5 s) startup probe, with a small margin. The renderer
+    // doesn't block on this; it renders the shell and switches Search -> Library if this settles offline.
+    'connectivity:get': () => ctx.connectivity.whenInitialized(ctx.startupProbeWaitMs ?? STARTUP_PROBE_TIMEOUT_MS + 500),
     'connectivity:check': () => ctx.connectivity.check(),
 
     // ----- search (the only user of the YouTube Data API besides key validation) -----

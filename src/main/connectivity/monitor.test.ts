@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isConnectionError, OfflineError, trackedFetch, type FetchFn } from '../net/errors'
-import { ConnectivityMonitor, httpProbe, PROBE_URL } from './monitor'
+import { ConnectivityMonitor, httpProbe, PROBE_URL, STARTUP_PROBE_TIMEOUT_MS } from './monitor'
 
 /** A fake network: `internet` toggles whether hosts beyond the LAN answer. */
 class FakeNetwork {
@@ -85,6 +85,26 @@ describe('ConnectivityMonitor', () => {
     const started = monitor.start()
     expect(await monitor.whenInitialized(1000)).toBe('offline')
     await started
+  })
+
+  it('uses the shorter startup probe for the startup state, and the regular probe afterwards', async () => {
+    const regular = vi.fn(async () => true)
+    const startup = vi.fn(async () => false)
+    const monitor = new ConnectivityMonitor(regular, { startupProbe: startup, timers: { setInterval: () => 1, clearInterval: () => undefined } })
+    expect(await monitor.start()).toBe('offline')
+    expect(startup).toHaveBeenCalledTimes(1)
+    expect(regular).not.toHaveBeenCalled()
+    expect(await monitor.check()).toBe('online')
+    monitor.stop()
+  })
+
+  it('the startup probe gives up after 1.5 s', async () => {
+    const hanging: FetchFn = (_url, init) =>
+      new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))
+    expect(STARTUP_PROBE_TIMEOUT_MS).toBe(1500)
+    const t0 = Date.now()
+    expect(await httpProbe(hanging, 50)()).toBe(false)
+    expect(Date.now() - t0).toBeLessThan(1000)
   })
 
   it('any HTTP response counts as online, even an error status', async () => {

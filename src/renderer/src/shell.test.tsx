@@ -66,6 +66,32 @@ describe('startup', () => {
     await waitFor(() => expect(mock.callsTo('app:markInputReady')).toHaveLength(1))
   })
 
+  it('renders the shell before the startup connectivity probe settles, then switches Search -> Library if it settles offline', async () => {
+    const mock = createMockApi({ connectivity: 'offline', library: 2 })
+    const release = mock.hold('connectivity:get') // the startup probe is still running
+    await renderApp(mock)
+    // The shell is usable right away (provisionally online: Search).
+    expect(isShown('search')).toBe(true)
+    await waitFor(() => expect(mock.callsTo('app:markInputReady')).toHaveLength(1))
+    act(() => release())
+    await waitFor(() => expect(isShown('library')).toBe(true))
+    expect(navButton('Library').getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('offline-indicator').textContent).toContain('Offline')
+    expect(mock.callsTo('app:markInputReady')).toHaveLength(1)
+  })
+
+  it('stays where the user is if they interacted before the startup probe settled offline', async () => {
+    const mock = createMockApi({ connectivity: 'offline' })
+    const release = mock.hold('connectivity:get')
+    await renderApp(mock)
+    const box = screen.getByRole('searchbox', { name: 'Search YouTube' })
+    fireEvent.keyDown(box, { key: 'a' })
+    fireEvent.change(box, { target: { value: 'a' } })
+    act(() => release())
+    await waitFor(() => expect(screen.getByTestId('offline-indicator').textContent).toContain('Offline'))
+    expect(isShown('search')).toBe(true)
+  })
+
   it('only loads Search eagerly: other sections are not mounted until visited', async () => {
     await renderApp()
     expect(document.querySelector('[data-section="library"]')).toBeNull()

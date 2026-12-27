@@ -22,7 +22,7 @@ import { StartupMetricsRecorder } from './app/startup-metrics'
 import { readTestHooks } from './app/test-hooks'
 import { rendererRoot, startStaticServer, type StaticServer } from './app/static-server'
 import { titleBarOverlay, THEME, windowOptions } from './app/window'
-import { ConnectivityMonitor, httpProbe } from './connectivity/monitor'
+import { ConnectivityMonitor, httpProbe, STARTUP_PROBE_TIMEOUT_MS } from './connectivity/monitor'
 import { openDatabase, type Db } from './db/database'
 import { probe } from './jobs/executors'
 import { HistoryStore } from './history/history-store'
@@ -98,7 +98,10 @@ async function main(): Promise<void> {
   // Connectivity (D8): real request failures go offline; probes every 5 s while offline.
   if (testHooks.proxy) await session.defaultSession.setProxy({ proxyRules: testHooks.proxy })
   const rawFetch: FetchFn = (input, init) => net.fetch(input, init)
-  const connectivity = new ConnectivityMonitor(httpProbe(rawFetch, undefined, testHooks.probeUrl ?? undefined))
+  const probeUrl = testHooks.probeUrl ?? undefined
+  const connectivity = new ConnectivityMonitor(httpProbe(rawFetch, undefined, probeUrl), {
+    startupProbe: httpProbe(rawFetch, STARTUP_PROBE_TIMEOUT_MS, probeUrl)
+  })
   const fetchTracked = trackedFetch(rawFetch, connectivity)
   void connectivity.start()
 

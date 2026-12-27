@@ -7,6 +7,8 @@ import type { FetchFn, NetworkReporter } from '../net/errors'
 // - OS signals only trigger an immediate probe (osSignal); they are never trusted directly.
 
 export const PROBE_URL = 'https://www.gstatic.com/generate_204'
+/** The startup probe decides Search vs Library, so it gives up sooner than the regular 4 s probe. */
+export const STARTUP_PROBE_TIMEOUT_MS = 1500
 
 export interface Timers {
   setInterval(fn: () => void, ms: number): unknown
@@ -43,7 +45,7 @@ export class ConnectivityMonitor implements NetworkReporter {
 
   constructor(
     private readonly probe: () => Promise<boolean>,
-    private readonly opts: { intervalMs?: number; timers?: Timers } = {}
+    private readonly opts: { intervalMs?: number; timers?: Timers; startupProbe?: () => Promise<boolean> } = {}
   ) {}
 
   get state(): Connectivity {
@@ -57,7 +59,12 @@ export class ConnectivityMonitor implements NetworkReporter {
 
   /** Runs the startup probe. `whenInitialized` resolves once it is done. */
   start(): Promise<Connectivity> {
-    this.initial ??= this.check()
+    this.initial ??= this.opts.startupProbe
+      ? this.opts.startupProbe().then((okay) => {
+          this.set(okay ? 'online' : 'offline')
+          return this.current
+        })
+      : this.check()
     return this.initial
   }
 
