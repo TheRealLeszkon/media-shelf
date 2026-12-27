@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dayLabel, formatBytes, formatDuration, formatEta, formatSpeed } from './format'
 import { isTextField } from './dom'
+import { parseLinks } from '../../../main/links/parse'
 import { mockParseLinks } from '../mocks/mockApi'
 
 describe('format helpers', () => {
@@ -46,9 +47,34 @@ describe('isTextField', () => {
 })
 
 describe('mock link parser', () => {
+  // Shared table: the mock must recognise links exactly like the main process (src/main/links/parse.ts).
+  const TABLE = [
+    'https://youtu.be/abcdefghijk',
+    'https://www.youtube.com/watch?v=abcdefghijk&list=PL1',
+    'https://www.youtube.com/playlist?list=PL2',
+    'https://www.youtube.com/shorts/abcdefghijk',
+    'https://m.youtube.com/watch?v=abcdefghijk',
+    'www.youtube.com/watch?v=abcdefghijk',
+    'https://www.youtube.com/watch?v=short',
+    'https://www.youtube.com/playlist',
+    'https://archive.org/details/item',
+    'https://archive.org/details/item/file.mp3',
+    'https://archive.org/download/item/disc%201/01%20Song.flac',
+    'https://archive.org/download/item',
+    'https://example.com/watch?v=abcdefghijk',
+    'ftp://archive.org/details/item',
+    '',
+    'hello',
+    'https://youtu.be/abcdefghijk'
+  ].join('\n')
+
+  it('matches the main-process parser on a shared table', () => {
+    expect(mockParseLinks(TABLE)).toEqual(parseLinks(TABLE))
+  })
+
   it('recognises the forms the UI tests rely on', () => {
     const r = mockParseLinks(
-      ['https://youtu.be/abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk&list=PL1', 'https://www.youtube.com/playlist?list=PL2', 'https://www.youtube.com/shorts/abcdefghijk', 'https://archive.org/details/item', 'https://archive.org/details/item/file.mp3', '', 'hello'].join('\n')
+      ['https://youtu.be/abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk&list=PL1', 'https://www.youtube.com/playlist?list=PL2', 'https://www.youtube.com/shorts/bcdefghijkl', 'https://archive.org/details/item', 'https://archive.org/download/item/file.mp3', '', 'hello'].join('\n')
     )
     expect(r.recognised.map((l) => l.kind)).toEqual(['youtube_video', 'youtube_video_in_playlist', 'youtube_playlist', 'youtube_video', 'archive_item', 'archive_file'])
     expect(r.unrecognised).toEqual(['hello'])

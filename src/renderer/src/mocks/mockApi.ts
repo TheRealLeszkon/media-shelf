@@ -23,6 +23,7 @@ import type {
   StartupMetrics,
   ToolInfo
 } from '@shared/types'
+import { parseLinks } from '../../../main/links/parse'
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS, makeHistoryEntries, makeLibraryItems, makeSearchResults } from './fixtures'
 
 export type SearchMode = 'results' | 'empty' | SearchErrorCode
@@ -54,33 +55,11 @@ export const SEARCH_ERRORS: Record<SearchErrorCode, string> = {
 const ok = <T,>(value: T) => ({ ok: true as const, value })
 const err = <E extends string>(code: E, message: string) => ({ ok: false as const, error: { code, message } })
 
-/** Simple link parser mirroring the main-process rules closely enough for UI tests. */
-export function mockParseLinks(text: string): ParseLinksResult {
-  const recognised: ParsedLink[] = []
-  const unrecognised: string[] = []
-  for (const raw of text.split(/\r?\n/)) {
-    const input = raw.trim()
-    if (!input) continue
-    const list = /[?&]list=([\w-]+)/.exec(input)?.[1]
-    const vid = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(input)?.[1]
-    const archive = /archive\.org\/details\/([^/?#\s]+)(?:\/([^?#\s]+))?/.exec(input)
-    if (vid && list) {
-      recognised.push({ input, kind: 'youtube_video_in_playlist', url: `https://www.youtube.com/watch?v=${vid}&list=${list}`, videoId: vid, playlistId: list })
-    } else if (vid) {
-      recognised.push({ input, kind: 'youtube_video', url: `https://www.youtube.com/watch?v=${vid}`, videoId: vid })
-    } else if (list && /youtube\.com\/playlist/.test(input)) {
-      recognised.push({ input, kind: 'youtube_playlist', url: `https://www.youtube.com/playlist?list=${list}`, playlistId: list })
-    } else if (archive) {
-      const [, id, file] = archive
-      recognised.push(
-        file
-          ? { input, kind: 'archive_file', url: `https://archive.org/details/${id}/${file}`, archiveId: id, archiveFile: decodeURIComponent(file) }
-          : { input, kind: 'archive_item', url: `https://archive.org/details/${id}`, archiveId: id }
-      )
-    } else unrecognised.push(input)
-  }
-  return { recognised, unrecognised }
-}
+/**
+ * The mock parses links with the main process's own pure parser (src/main/links/parse.ts has no Electron or Node
+ * imports), so UI tests and the browser preview recognise exactly what the app does. Mocks are test/preview-only.
+ */
+export const mockParseLinks: (text: string) => ParseLinksResult = parseLinks
 
 function defaultProbe(path: string): ProbeResult {
   const name = path.split(/[\\/]/).pop() ?? path
