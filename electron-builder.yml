@@ -6,16 +6,19 @@ directories:
 files:
   - out/**
   - package.json
-extraResources:
-  - from: resources/bin/${platform}-${arch}
-    to: bin
 mac:
+  extraResources:
+    - from: resources/bin/darwin-${arch}
+      to: bin
   target:
     - target: dmg
       arch: arm64
   category: public.app-category.entertainment
   identity: null
 win:
+  extraResources:
+    - from: resources/bin/win32-${arch}
+      to: bin
   target:
     - target: nsis
       arch: x64
