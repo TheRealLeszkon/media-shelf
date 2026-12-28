@@ -49,6 +49,8 @@ npm run dist:win   # dist/media-shelf Setup <version>.exe (run on Windows)
 
 Installers are unsigned. Expect about 245 MB for the macOS DMG.
 
+The app icon is `build/icon.svg`, rendered to `build/icon.png` (1024×1024); electron-builder generates the macOS and Windows icons from the PNG.
+
 ### First run of an unsigned build
 
 - **macOS:** right-click the app and choose **Open**, then **Open** again. If macOS still blocks it, go to **System Settings → Privacy & Security** and click **Open Anyway**.
